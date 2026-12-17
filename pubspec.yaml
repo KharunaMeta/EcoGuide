@@ -1,0 +1,60 @@
+name: ecoguide
+description: EcoGuide — Smart Recycling & Disposal Assistant (Sibu, Sarawak). Flutter frontend, backend-ready.
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.6.0 <4.0.0"
+  flutter: ">=3.27.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # State management
+  flutter_bloc: ^8.1.6
+  equatable: ^2.0.5
+
+  # Navigation
+  go_router: ^14.6.2
+
+  # Networking / API
+  dio: ^5.7.0
+  connectivity_plus: ^6.1.0
+
+  # Local storage
+  sqflite: ^2.4.1
+  path: ^1.9.0
+  shared_preferences: ^2.3.3
+  flutter_secure_storage: ^9.2.2
+
+  # Device features
+  geolocator: ^13.0.2
+  permission_handler: ^11.3.1
+  image_picker: ^1.1.2
+  url_launcher: ^6.3.1
+
+  # UI / formatting
+  google_fonts: ^6.2.1
+  intl: ^0.19.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
+
+  # All artwork is original and bundled (no external images).
+  assets:
+    - assets/illustrations/mascot/
+    - assets/illustrations/items/
+    - assets/illustrations/icons/
+    - assets/illustrations/map/
+    - assets/illustrations/scenes/
+
+  # Fonts are fetched at runtime by google_fonts (cached afterwards).
+  # For a fully offline-first build, download Plus Jakarta Sans + Inter into
+  # assets/fonts, declare them here and set
+  # GoogleFonts.config.allowRuntimeFetching = false (see README).
