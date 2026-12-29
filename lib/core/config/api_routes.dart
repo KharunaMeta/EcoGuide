@@ -20,6 +20,9 @@ class ApiRoutes {
   static const String centres = '/centres';
   static String centre(String id) => '/centres/$id';
 
+  // Recycling campaigns (ongoing + upcoming)
+  static const String campaigns = '/campaigns';
+
   // AI scan (multipart: field "image")
   static const String scan = '/scan';
 

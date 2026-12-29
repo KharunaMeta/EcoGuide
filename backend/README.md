@@ -111,6 +111,10 @@ A wrong password gets `401` **with** a `message`, which the app shows on the log
 | GET | `/centres` | `?lat=2.29&lng=111.83` adds `distanceKm` and sorts nearest first; also `&radiusKm=5` `&categoryId=ewaste` |
 | GET | `/centres/:id` | |
 | POST/PATCH/DELETE 👑 | `/centres`, `/centres/:id` | manage centres |
+| GET | `/campaigns` | ongoing + upcoming campaigns; `?status=ongoing\|upcoming`, `?all=true` includes ended ones |
+| GET | `/campaigns/:id` | |
+| POST/PATCH/DELETE 👑 | `/campaigns`, `/campaigns/:id` | `{ title, locationName, latitude, longitude, startsAt, endsAt, description?, organiser?, acceptedCategoryIds?, contactNumber? }` |
+| POST 👑 | `/campaigns/:id/notify` | tell every user about it now (demo button) |
 
 ### Reports (multipart)
 | Method | Path | Notes |
@@ -141,6 +145,11 @@ A wrong password gets `401` **with** a `message`, which the app shows on the log
 **Collection-day reminders** are sent automatically: every 15 min the server notifies all users about
 collections starting within 24 h (each schedule once). Tune with `REMINDER_CHECK_MINUTES` / `REMINDER_LEAD_HOURS`.
 
+**Campaign notifications** use the same job: every user gets one "coming soon" notification when a campaign
+starts within 72 h (`CAMPAIGN_LEAD_HOURS`) and one "happening now" when it begins. Adding a campaign that is
+already due notifies straight away. Existing databases: run `npm run db:setup` once to add the table.
+The starter data adds a real event, Tzu Chi's monthly Farley collection (2027 dates). Confirm the dates with Tzu Chi Sibu.
+
 ---
 
 ## Notes for the team
@@ -160,7 +169,7 @@ collections starting within 24 h (each schedule once). Tune with `REMINDER_CHECK
 
 ## Tests
 
-`npm test` runs 17 end-to-end checks (auth, guide, centres, reports with photo upload, notifications,
+`npm test` runs 19 end-to-end checks (auth, guide, centres, campaigns, reports with photo upload, notifications,
 reminders, history, dashboard, scanner, admin permissions).
 **Use a separate test database** — the tests create data and send test reminders to every user.
 

@@ -24,6 +24,8 @@ class NotificationsScreen extends StatelessWidget {
         if (n.relatedEntityId != null) context.push(Routes.report(n.relatedEntityId!));
       case NotificationType.collectionReminder:
         context.push(Routes.reminders);
+      case NotificationType.campaign:
+        if (n.relatedEntityId != null) context.push(Routes.campaign(n.relatedEntityId!));
       case NotificationType.announcement:
         break;
     }
@@ -56,7 +58,7 @@ class NotificationsScreen extends StatelessWidget {
               case ViewStatus.empty:
                 return const EcoEmptyState(
                   title: "You're all caught up",
-                  message: 'Collection reminders and report updates will show up here.',
+                  message: 'Campaigns, collection reminders and report updates will show up here.',
                 );
               case ViewStatus.success:
                 break;

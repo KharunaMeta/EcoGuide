@@ -1,5 +1,5 @@
 -- Starter data copied from the Flutter app's demo content (lib/core/mock/mock_data.dart).
--- ILLUSTRATIVE ONLY: centre addresses, hours and schedules are NOT verified for Sibu.
+-- ILLUSTRATIVE ONLY: rows marked is_demo / 'demo' are NOT real places or events in Sibu.
 -- Replace with real data through the admin endpoints before a real launch.
 -- Safe to run more than once (ON CONFLICT DO NOTHING).
 
@@ -96,7 +96,24 @@ INSERT INTO recycling_centres (id, name, address, latitude, longitude, accepted_
    'Demonstration facility — not a real location. Community hub with sorted bins and a textile donation box.', true),
   ('c6', 'Demo Glass & Metal Depot', 'Sample address, Sibu (unverified demo data)', 2.3102, 111.8133,
    ARRAY['glass', 'metal'], 'Sample hours: Mon–Fri, 8:30 AM – 4:30 PM (unverified)', '+60 00-000 0002 (placeholder)',
-   'Demonstration facility — not a real location. Bulk glass and metal drop-off for demonstration purposes.', true)
+   'Demonstration facility — not a real location. Bulk glass and metal drop-off for demonstration purposes.', true),
+  -- Real facility (SMC news / The Star / DayakDaily, April 2022). The pin is the middle of Jalan Mantis, not the exact building.
+  ('c7', 'SMC E-waste Collection Centre — Grand Height', 'Taman Grand Heights, Jalan Mantis, Sibu', 2.2522, 111.8503,
+   ARRAY['ewaste'], 'Saturdays, 8:00 AM – 12:00 noon (reported in 2022, confirm with SMC before you go)', NULL,
+   'E-waste collection centre opened by Sibu Municipal Council in April 2022. The map pin is approximate.', false),
+  -- Real places. Source: Tzu Chi Malaysia / Tzu Chi Sarawak recycling pages, checked 24 Dec 2026.
+  ('c8', 'Tzu Chi Recycling Centre — Rejang Park', 'Lot 1605, Lorong Rejang Park 14, 96000 Sibu', 2.3086, 111.8384,
+   ARRAY['paper', 'plastic', 'metal'], 'Mon–Sat, 9:00 – 11:00 AM (closing time varies by source, confirm first)', '084-349 712',
+   'Run by Tzu Chi volunteers. Accepted items are typical for Tzu Chi, not confirmed for this point. Call before you go.', false),
+  ('c9', 'Tzu Chi Recycling Centre — Pahlawan Bus Terminal', 'Lorong Pahlawan 7, 96000 Sibu', 2.3053, 111.8499,
+   ARRAY['paper', 'plastic', 'metal'], 'Sundays, 2:00 – 4:00 PM', '084-349 712',
+   'Run by Tzu Chi volunteers. The pin marks the bus terminal, not the exact spot. Accepted items are typical for Tzu Chi, not confirmed for this point. Call before you go.', false),
+  ('c10', 'Tzu Chi Recycling Centre — Taman Seduan', 'Lorong Taman Seduan 8, 96000 Sibu', 2.3121, 111.8452,
+   ARRAY['paper', 'plastic', 'metal'], 'Sundays, 7:00 – 8:00 AM', '084-349 712',
+   'Run by Tzu Chi volunteers. Accepted items are typical for Tzu Chi, not confirmed for this point. Call before you go.', false),
+  ('c11', 'Tzu Chi Recycling Point — Farley', 'Farley, Sibu', 2.2656, 111.862,
+   ARRAY['paper', 'plastic', 'metal'], 'Every 3rd Sunday of the month, 8:00 – 11:00 AM (one source says 4th Sunday, confirm first)', '084-349 712',
+   'Monthly collection point run by Tzu Chi volunteers. Accepted items are typical for Tzu Chi, not confirmed for this point. Call before you go.', false)
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO tips (title, body) VALUES
@@ -106,6 +123,18 @@ INSERT INTO tips (title, body) VALUES
   ('Eco tip', 'Not sure about an item? Search the waste guide or scan it before you throw it away.'),
   ('Eco tip', 'Bring a reusable bag when you shop to cut down on plastic bags.')
 ON CONFLICT (body) DO NOTHING;
+
+-- Real event: Tzu Chi's Sarawak page lists Farley as "every 3rd Sunday of the month,
+-- 8.00am-11.00am" (checked 30 Dec 2026). Add the 2028 dates when they are due.
+INSERT INTO campaigns (id, title, description, organiser, location_name, latitude, longitude, starts_at, ends_at, accepted_category_ids, contact_number)
+SELECT 'tzuchi-farley-' || to_char(day, 'YYYY-MM'), 'Tzu Chi Monthly Recycling Collection — Farley',
+       'Tzu Chi volunteers collect recyclables here every 3rd Sunday of the month. Dates and accepted items are not confirmed for Sibu, so call before you go.',
+       'Tzu Chi Sibu', 'Farley, Sibu', 2.2656, 111.8620,
+       (day + time '08:00') AT TIME ZONE 'Asia/Kuching', (day + time '11:00') AT TIME ZONE 'Asia/Kuching',
+       ARRAY['paper', 'plastic', 'metal'], '084-349 712'
+FROM unnest(ARRAY['2027-01-17', '2027-02-21', '2027-03-21', '2027-04-18', '2027-05-16', '2027-06-20', '2027-07-18', '2027-08-15', '2027-09-19', '2027-10-17', '2027-11-21', '2027-12-19']::date[]) AS day
+WHERE day >= current_date
+ON CONFLICT (id) DO NOTHING;
 
 -- Sample collection schedule, only added when the table is empty.
 INSERT INTO collection_schedules (title, scheduled_at, category, location, source)

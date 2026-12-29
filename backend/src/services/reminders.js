@@ -1,6 +1,7 @@
 const config = require('../config');
 const { query } = require('../db');
 const { notifyAllUsers } = require('./notify');
+const { sendCampaignNotifications } = require('./campaigns');
 
 /**
  * Collection-day reminders: every few minutes, find schedules starting within
@@ -40,7 +41,10 @@ async function announceSchedule(schedule) {
 }
 
 function startReminderJob() {
-  const run = () => sendDueReminders().catch((err) => console.error('Reminder job failed:', err.message));
+  const run = () => {
+    sendDueReminders().catch((err) => console.error('Reminder job failed:', err.message));
+    sendCampaignNotifications().catch((err) => console.error('Campaign job failed:', err.message));
+  };
   run();
   const timer = setInterval(run, config.reminderCheckMinutes * 60 * 1000);
   timer.unref();

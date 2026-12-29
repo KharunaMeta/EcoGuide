@@ -89,8 +89,29 @@ class ApiNotificationRepository implements NotificationRepository {
   @override
   Stream<AppNotification> get incoming => incomingController.stream;
 
+  final Set<String> _seenIds = {};
+  bool _firstLoad = true;
+
   @override
   Future<List<AppNotification>> getNotifications() async {
+    final list = await _fetch();
+    _announceNew(list);
+    return list;
+  }
+
+  /// Shows a pop-up for the newest notification that arrived since the last
+  /// refresh. Right after opening the app only campaigns pop up, so old unread
+  /// items do not. Works without FCM; both can be used together.
+  void _announceNew(List<AppNotification> list) {
+    final fresh = list.where((n) => !n.isRead && !_seenIds.contains(n.id));
+    final candidates = (_firstLoad ? fresh.where((n) => n.type == NotificationType.campaign) : fresh).toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    if (candidates.isNotEmpty) incomingController.add(candidates.first);
+    _seenIds.addAll(list.map((n) => n.id));
+    _firstLoad = false;
+  }
+
+  Future<List<AppNotification>> _fetch() async {
     final json = await _api.get(ApiRoutes.notifications) as List<dynamic>;
     return json.map((e) => AppNotification.fromJson(e as Map<String, dynamic>)).toList();
   }
@@ -102,7 +123,7 @@ class ApiNotificationRepository implements NotificationRepository {
 
   @override
   Future<void> markAllRead() async {
-    final all = await getNotifications();
+    final all = await _fetch();
     for (final n in all.where((n) => !n.isRead)) {
       await markRead(n.id);
     }

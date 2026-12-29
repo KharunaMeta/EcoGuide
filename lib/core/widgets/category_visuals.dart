@@ -103,7 +103,9 @@ class StatusStyles {
       case NotificationType.reportUpdate:
         return const StatusStyle(EcoColors.powder, Color(0xFF2B5F8A), Icons.assignment_turned_in_rounded);
       case NotificationType.announcement:
-        return const StatusStyle(EcoColors.butter, Color(0xFF7A5A0F), Icons.campaign_rounded);
+        return const StatusStyle(EcoColors.butter, Color(0xFF7A5A0F), Icons.tips_and_updates_rounded);
+      case NotificationType.campaign:
+        return const StatusStyle(EcoColors.peach, Color(0xFF9A4B2A), Icons.campaign_rounded);
     }
   }
 }

@@ -1,262 +1,286 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart' show LatLng;
+import 'package:url_launcher/url_launcher.dart';
 
+import '../../features/campaigns/data/campaign_models.dart';
 import '../../features/recycling_centres/data/centre_models.dart';
+import '../config/app_config.dart';
 import '../theme/eco_assets.dart';
 import '../theme/eco_colors.dart';
 import '../theme/eco_tokens.dart';
 import 'eco_art.dart';
 
-/// Illustrated DEMO map. It needs no API key and never crashes when Google
-/// Maps is not configured. Marker positions are real lat/lng projected into the
-/// box, so swapping this widget for `GoogleMap` later is a drop-in change
-/// (see docs/BACKEND_INTEGRATION.md → "Google Maps").
+/// Real street map (OpenStreetMap tiles, no API key) with recycling centres,
+/// campaigns and the reference point ("you are here").
 ///
-/// The cartoon streets, parks and river are decoration only — they are NOT
-/// real geography. The station pins and the "you are here" Sprout are placed
-/// from the coordinates supplied.
-class EcoMapView extends StatelessWidget {
+/// Without internet the streets do not load, but the pins still show in the
+/// right positions on a plain background.
+class EcoMapView extends StatefulWidget {
   const EcoMapView({
     super.key,
-    required this.centres,
     required this.refLat,
     required this.refLng,
+    this.centres = const [],
+    this.campaigns = const [],
     this.selectedId,
+    this.selectedCampaignId,
     this.onSelect,
+    this.onSelectCampaign,
     this.showUser = true,
+    this.interactive = true,
     this.borderRadius = 0,
-    this.showLabel = true,
+    this.bottomInset = 0,
   });
 
   final List<RecyclingCentre> centres;
+  final List<RecyclingCampaign> campaigns;
   final double refLat;
   final double refLng;
   final String? selectedId;
+  final String? selectedCampaignId;
   final ValueChanged<String>? onSelect;
+  final ValueChanged<String>? onSelectCampaign;
   final bool showUser;
+
+  /// false for small previews inside a scrolling page.
+  final bool interactive;
   final double borderRadius;
-  final bool showLabel;
+
+  /// Height covered by a bottom sheet, so pins are not placed underneath it.
+  final double bottomInset;
+
+  /// Replaced in widget tests, which have no network.
+  @visibleForTesting
+  static TileProvider Function()? debugTileProvider;
+
+  @override
+  State<EcoMapView> createState() => _EcoMapViewState();
+}
+
+class _EcoMapViewState extends State<EcoMapView> {
+  final _controller = MapController();
+  bool _ready = false;
+
+  LatLng get _ref => LatLng(widget.refLat, widget.refLng);
+
+  List<LatLng> _points(EcoMapView w) => [
+        if (w.showUser) LatLng(w.refLat, w.refLng),
+        for (final c in w.centres) LatLng(c.latitude, c.longitude),
+        for (final c in w.campaigns) LatLng(c.latitude, c.longitude),
+      ];
+
+  LatLng? _selectedPoint(EcoMapView w) {
+    for (final c in w.centres) {
+      if (c.id == w.selectedId) return LatLng(c.latitude, c.longitude);
+    }
+    for (final c in w.campaigns) {
+      if (c.id == w.selectedCampaignId) return LatLng(c.latitude, c.longitude);
+    }
+    return null;
+  }
+
+  CameraFit get _fit => CameraFit.coordinates(
+        coordinates: _points(widget).isEmpty ? [_ref] : _points(widget),
+        // Extra room at the top because pins grow upwards from their point.
+        padding: EdgeInsets.fromLTRB(36, 80, 36, 28 + widget.bottomInset),
+        maxZoom: 15.5,
+      );
+
+  @override
+  void didUpdateWidget(EcoMapView old) {
+    super.didUpdateWidget(old);
+    if (!_ready) return;
+    final selected = _selectedPoint(widget);
+    if (selected != null && selected != _selectedPoint(old)) {
+      final zoom = _controller.camera.zoom;
+      _controller.move(selected, zoom < 14.5 ? 14.5 : zoom, offset: Offset(0, -widget.bottomInset / 2));
+    } else if (!_samePoints(_points(old), _points(widget))) {
+      _controller.fitCamera(_fit);
+    }
+  }
+
+  static bool _samePoints(List<LatLng> a, List<LatLng> b) => a.length == b.length && a.toSet().containsAll(b);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Marker _pin({
+    required LatLng point,
+    required bool selected,
+    required String label,
+    required VoidCallback? onTap,
+    required Widget child,
+  }) {
+    final width = selected ? 64.0 : 54.0;
+    return Marker(
+      point: point,
+      width: width,
+      height: width * 150 / 128,
+      alignment: Alignment.topCenter, // the pin's tip marks the place
+      child: Semantics(
+        button: onTap != null,
+        label: label,
+        excludeSemantics: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Padding(padding: const EdgeInsets.fromLTRB(4, 4, 4, 0), child: child),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final pins = <(bool, Marker)>[
+      for (final c in widget.centres)
+        (
+          c.id == widget.selectedId,
+          _pin(
+            point: LatLng(c.latitude, c.longitude),
+            selected: c.id == widget.selectedId,
+            label: 'Recycling centre: ${c.name}',
+            onTap: widget.onSelect == null ? null : () => widget.onSelect!(c.id),
+            child: EcoArt(
+              c.id == widget.selectedId ? EcoAssets.markerStationSelected : EcoAssets.markerStation,
+              fit: BoxFit.contain,
+            ),
+          ),
+        ),
+      for (final c in widget.campaigns)
+        (
+          c.id == widget.selectedCampaignId,
+          _pin(
+            point: LatLng(c.latitude, c.longitude),
+            selected: c.id == widget.selectedCampaignId,
+            label: 'Recycling campaign: ${c.title}',
+            onTap: widget.onSelectCampaign == null ? null : () => widget.onSelectCampaign!(c.id),
+            child: _CampaignPin(selected: c.id == widget.selectedCampaignId),
+          ),
+        ),
+    ];
+
     return ClipRRect(
-      borderRadius: BorderRadius.circular(borderRadius),
-      child: LayoutBuilder(builder: (context, box) {
-        final w = box.maxWidth;
-        final h = box.maxHeight.isFinite ? box.maxHeight : 200.0;
-
-        // Bounds around reference point + all centres, with padding.
-        var minLat = refLat, maxLat = refLat, minLng = refLng, maxLng = refLng;
-        for (final c in centres) {
-          if (c.latitude < minLat) minLat = c.latitude;
-          if (c.latitude > maxLat) maxLat = c.latitude;
-          if (c.longitude < minLng) minLng = c.longitude;
-          if (c.longitude > maxLng) maxLng = c.longitude;
-        }
-        final latPad = ((maxLat - minLat) * 0.25).clamp(0.004, 1.0);
-        final lngPad = ((maxLng - minLng) * 0.25).clamp(0.004, 1.0);
-        minLat -= latPad;
-        maxLat += latPad;
-        minLng -= lngPad;
-        maxLng += lngPad;
-
-        Offset project(double lat, double lng) => Offset(
-              (lng - minLng) / (maxLng - minLng) * w,
-              (1 - (lat - minLat) / (maxLat - minLat)) * h,
-            );
-
-        const pinW = 46.0;
-        const pinH = pinW * 150 / 128;
-        final user = project(refLat, refLng);
-
-        // Selected marker is drawn last so it is never hidden.
-        final ordered = [
-          ...centres.where((c) => c.id != selectedId),
-          ...centres.where((c) => c.id == selectedId),
-        ];
-
-        return Stack(
-          children: [
-            const Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _MapPainter()))),
-            if (showUser)
-              Positioned(
-                left: user.dx - 80,
-                top: user.dy - 80,
-                child: IgnorePointer(
-                  child: Container(
-                    width: 160,
-                    height: 160,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: EcoColors.sky.withValues(alpha: 0.18),
-                      border: Border.all(color: EcoColors.sky.withValues(alpha: 0.55), width: 2),
-                    ),
-                  ),
+      borderRadius: BorderRadius.circular(widget.borderRadius),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: FlutterMap(
+              mapController: _controller,
+              options: MapOptions(
+                initialCameraFit: _fit,
+                minZoom: 9,
+                maxZoom: 19,
+                backgroundColor: const Color(0xFFF1F6DE),
+                interactionOptions: InteractionOptions(
+                  // No rotation: north stays up, which is easier to read.
+                  flags: widget.interactive ? InteractiveFlag.all & ~InteractiveFlag.rotate : InteractiveFlag.none,
                 ),
+                onMapReady: () => _ready = true,
               ),
-            for (final c in ordered)
-              () {
-                final p = project(c.latitude, c.longitude);
-                final selected = c.id == selectedId;
-                final size = selected ? pinW * 1.22 : pinW;
-                return Positioned(
-                  left: p.dx - size / 2 - 4,
-                  top: p.dy - size * 150 / 128 - 4,
-                  width: size + 8,
-                  height: size * 150 / 128 + 8,
-                  child: Semantics(
-                    button: true,
-                    label: 'Recycling centre: ${c.name}',
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: onSelect == null ? null : () => onSelect!(c.id),
-                      child: Padding(
-                        padding: const EdgeInsets.all(4),
-                        child: EcoArt(selected ? EcoAssets.markerStationSelected : EcoAssets.markerStation, fit: BoxFit.contain),
+              children: [
+                TileLayer(
+                  urlTemplate: AppConfig.mapTileUrl,
+                  userAgentPackageName: AppConfig.androidPackage,
+                  tileProvider: EcoMapView.debugTileProvider?.call(),
+                ),
+                MarkerLayer(markers: [
+                  if (widget.showUser)
+                    Marker(
+                      point: _ref,
+                      width: 48,
+                      height: 48,
+                      child: Semantics(
+                        label: 'Reference point on the map',
+                        child: const EcoArt(EcoAssets.youSprout, fit: BoxFit.contain),
                       ),
                     ),
-                  ),
-                );
-              }(),
-            if (showUser)
-              Positioned(
-                left: user.dx - 24,
-                top: user.dy - 24,
-                width: 48,
-                height: 48,
-                child: Semantics(
-                  label: 'Reference point on the map',
-                  child: EcoArt(EcoAssets.youSprout, fit: BoxFit.contain),
+                  // The selected pin is drawn last so it is never hidden.
+                  for (final p in pins)
+                    if (!p.$1) p.$2,
+                  for (final p in pins)
+                    if (p.$1) p.$2,
+                ]),
+              ],
+            ),
+          ),
+          // OpenStreetMap's licence requires this credit to stay visible.
+          Positioned(
+            left: 8,
+            top: 8,
+            child: Material(
+              color: Colors.white.withValues(alpha: 0.9),
+              borderRadius: BorderRadius.circular(999),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(999),
+                onTap: () => launchUrl(
+                  Uri.parse('https://www.openstreetmap.org/copyright'),
+                  mode: LaunchMode.externalApplication,
+                ).catchError((_) => false),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  child: Text('© OpenStreetMap contributors', style: EcoText.caption.copyWith(fontSize: 11)),
                 ),
               ),
-            if (showLabel)
-              Positioned(
-                left: 12,
-                top: 12,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.94),
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: EcoColors.border, width: 2),
-                  ),
-                  child: Text('Illustrated demo map',
-                      style: EcoText.caption.copyWith(fontWeight: FontWeight.w800, color: EcoColors.textPrimary)),
-                ),
-              ),
-          ],
-        );
-      }),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
 
-class _MapPainter extends CustomPainter {
-  const _MapPainter();
+/// Orange teardrop with a megaphone, clearly different from the centre pins.
+class _CampaignPin extends StatelessWidget {
+  const _CampaignPin({required this.selected});
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+        painter: _CampaignPinPainter(selected),
+        child: const Align(
+          alignment: Alignment(0, -0.42),
+          child: FractionallySizedBox(
+            widthFactor: 0.5,
+            heightFactor: 0.45,
+            child: FittedBox(child: Icon(Icons.campaign_rounded, color: EcoColors.deepForest)),
+          ),
+        ),
+      );
+}
+
+class _CampaignPinPainter extends CustomPainter {
+  const _CampaignPinPainter(this.selected);
+  final bool selected;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final w = size.width, h = size.height;
-    canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFFF1F6DE));
-
-    // City blocks (soft cream / peach / sky roofs).
-    final blocks = [
-      const Color(0xFFFFF1D6),
-      const Color(0xFFFFE3CF),
-      const Color(0xFFE3F0FA),
-      const Color(0xFFFFF7C9),
-    ];
-    var k = 0;
-    for (var gy = 0; gy < 6; gy++) {
-      for (var gx = 0; gx < 5; gx++) {
-        final r = Rect.fromLTWH(w * (.02 + gx * .2), h * (.02 + gy * .165), w * .15, h * .115);
-        canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(12)), Paint()..color = blocks[(k++ + gy) % blocks.length].withValues(alpha: 0.85));
-      }
-    }
-
-    // Parks with little trees.
-    final park = Paint()..color = const Color(0xFFCDEBA2);
-    final parks = [
-      Rect.fromLTWH(w * .05, h * .08, w * .28, h * .2),
-      Rect.fromLTWH(w * .64, h * .64, w * .31, h * .26),
-      Rect.fromLTWH(w * .56, h * .06, w * .2, h * .14),
-    ];
-    for (final p in parks) {
-      canvas.drawRRect(RRect.fromRectAndRadius(p, const Radius.circular(30)), park);
-      _trees(canvas, p);
-    }
-
-    // River with wave dashes.
-    final river = Path()
-      ..moveTo(-10, h * .72)
-      ..cubicTo(w * .25, h * .55, w * .45, h * .93, w * .70, h * .71)
-      ..cubicTo(w * .85, h * .58, w * .95, h * .5, w + 10, h * .47);
+    final r = size.width * 0.42;
+    final centre = Offset(size.width / 2, r + 3);
+    final shape = Path.combine(
+      PathOperation.union,
+      Path()..addOval(Rect.fromCircle(center: centre, radius: r)),
+      Path()
+        ..moveTo(centre.dx - r * 0.8, centre.dy + r * 0.6)
+        ..lineTo(size.width / 2, size.height)
+        ..lineTo(centre.dx + r * 0.8, centre.dy + r * 0.6)
+        ..close(),
+    );
+    canvas.drawShadow(shape, Colors.black, 3, false);
+    canvas.drawPath(shape, Paint()..color = selected ? EcoColors.sunshine : EcoColors.peachOrange);
     canvas.drawPath(
-        river,
-        Paint()
-          ..color = const Color(0xFFF4E3B0)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = w * .09
-          ..strokeCap = StrokeCap.round);
-    canvas.drawPath(
-        river,
-        Paint()
-          ..color = EcoColors.turquoise
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = w * .07
-          ..strokeCap = StrokeCap.round);
-    canvas.drawPath(
-        river,
-        Paint()
-          ..color = Colors.white.withValues(alpha: 0.7)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3
-          ..strokeCap = StrokeCap.round);
-
-    // Roads: white streets, one sunshine avenue, one winding Sprout path.
-    final street = Paint()
-      ..color = Colors.white
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 10
-      ..strokeCap = StrokeCap.round;
-    final minor = Paint()
-      ..color = Colors.white
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 6
-      ..strokeCap = StrokeCap.round;
-    canvas.drawPath(Path()..moveTo(w * .35, 0)..quadraticBezierTo(w * .30, h * .5, w * .42, h), street);
-    canvas.drawPath(Path()..moveTo(w * .78, 0)..lineTo(w * .70, h), minor);
-    canvas.drawPath(Path()..moveTo(0, h * .12)..lineTo(w, h * .18), minor);
-    canvas.drawPath(Path()..moveTo(0, h * .88)..lineTo(w * .62, h * .82), minor);
-
-    final avenue = Path()..moveTo(0, h * .38)..quadraticBezierTo(w * .5, h * .28, w, h * .42);
-    canvas.drawPath(
-        avenue,
-        Paint()
-          ..color = const Color(0xFFE8C36A)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 18
-          ..strokeCap = StrokeCap.round);
-    canvas.drawPath(
-        avenue,
-        Paint()
-          ..color = EcoColors.sunshine
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 13
-          ..strokeCap = StrokeCap.round);
-  }
-
-  void _trees(Canvas canvas, Rect area) {
-    final dark = Paint()..color = const Color(0xFF7DBB4C);
-    final light = Paint()..color = const Color(0xFFA3D767);
-    const spots = [(.2, .3), (.55, .25), (.8, .45), (.35, .65), (.7, .75), (.12, .75)];
-    for (final s in spots) {
-      final c = Offset(area.left + area.width * s.$1, area.top + area.height * s.$2);
-      canvas.drawCircle(c.translate(0, 3), 9, Paint()..color = const Color(0x22304528));
-      canvas.drawCircle(c, 9, dark);
-      canvas.drawCircle(c.translate(-2.5, -2.5), 4.5, light);
-    }
+      shape,
+      Paint()
+        ..color = Colors.white
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3,
+    );
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(_CampaignPinPainter old) => old.selected != selected;
 }

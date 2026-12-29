@@ -1,4 +1,5 @@
 import '../../../core/config/api_routes.dart';
+import '../../../core/config/app_config.dart';
 import '../../../core/mock/mock_data.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/network_info.dart';
@@ -41,17 +42,21 @@ class CachedCentreRepository implements CentreRepository {
 
   static const _key = 'recycling_centres';
 
+  /// Demo centres are not real places, so they are hidden unless asked for.
+  static List<RecyclingCentre> _visible(List<RecyclingCentre> all) =>
+      AppConfig.showSampleData ? all : all.where((c) => !c.isDemo).toList();
+
   @override
   Future<DataResult<List<RecyclingCentre>>> getCentres() async {
     try {
       final result = await remote.getCentres();
       await cache.put(_key, result.data.map((e) => e.toJson()).toList());
-      return DataResult(result.data, syncedAt: DateTime.now());
+      return DataResult(_visible(result.data), syncedAt: DateTime.now());
     } on AppException {
       final entry = await cache.get(_key);
       if (entry == null) rethrow;
       final list = (entry.payload as List).map((e) => RecyclingCentre.fromJson(e as Map<String, dynamic>)).toList();
-      return DataResult(list, fromCache: true, syncedAt: entry.updatedAt);
+      return DataResult(_visible(list), fromCache: true, syncedAt: entry.updatedAt);
     }
   }
 }

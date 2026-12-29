@@ -61,6 +61,7 @@ class CentreDetailsScreen extends StatelessWidget {
                 selectedId: c.id,
                 borderRadius: EcoRadius.large,
                 showUser: false,
+                interactive: false,
               ),
             ),
             const SizedBox(height: EcoSpacing.m),

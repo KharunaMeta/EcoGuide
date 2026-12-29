@@ -28,6 +28,8 @@ const config = {
   reminderCheckMinutes: Number(process.env.REMINDER_CHECK_MINUTES) || 15,
   reminderLeadHours: Number(process.env.REMINDER_LEAD_HOURS) || 24,
 
+  campaignLeadHours: Number(process.env.CAMPAIGN_LEAD_HOURS) || 72,
+
   maxImageBytes: 10 * 1024 * 1024,
 };
 

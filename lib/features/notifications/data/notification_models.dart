@@ -3,7 +3,8 @@ import 'package:equatable/equatable.dart';
 enum NotificationType {
   collectionReminder('collection_reminder'),
   reportUpdate('report_update'),
-  announcement('announcement');
+  announcement('announcement'),
+  campaign('campaign');
 
   const NotificationType(this.apiValue);
   final String apiValue;
@@ -30,7 +31,7 @@ class AppNotification extends Equatable {
   final bool isRead;
   final DateTime createdAt;
 
-  /// e.g. the report id for report updates.
+  /// The report id for report updates, the campaign id for campaigns.
   final String? relatedEntityId;
 
   AppNotification copyWith({bool? isRead}) => AppNotification(

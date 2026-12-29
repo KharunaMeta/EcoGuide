@@ -7,6 +7,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const app = require('../src/app');
 const { pool } = require('../src/db');
+const { sendCampaignNotifications } = require('../src/services/campaigns');
 
 let server;
 let base;
@@ -139,7 +140,7 @@ test('categories + waste items match app models', async () => {
 
 test('centres: list, nearest-first with distance, filters', async () => {
   const all = await call('GET', '/centres');
-  assert.equal(all.body.length, 6);
+  assert.equal(all.body.length, 11);
   assert.equal(typeof all.body[0].latitude, 'number');
 
   const near = await call('GET', '/centres?lat=2.2873&lng=111.8305');
@@ -236,6 +237,79 @@ test('schedules + admin create + manual notify', async () => {
   assert.ok(notes.body.some((x) => x.type === 'collection_reminder'));
 
   assert.equal((await call('DELETE', `/schedules/${created.body.id}`, { token: adminToken })).status, 204);
+});
+
+test('campaigns: public list, validation, admin only', async () => {
+  const now = await call('POST', '/campaigns', { token: adminToken, json: campaignJson(-1, 1) });
+  const later = await call('POST', '/campaigns', { token: adminToken, json: campaignJson(24 * 30, 24 * 31) });
+  const list = await call('GET', '/campaigns');
+  assert.equal(list.status, 200);
+  assert.ok(list.body.every((c) => !c.isDemo), 'starter data has no made-up campaigns');
+  for (const k of ['id', 'title', 'locationName', 'latitude', 'startsAt', 'endsAt', 'isDemo']) assert.ok(k in list.body[0]);
+
+  const ongoing = await call('GET', '/campaigns?status=ongoing');
+  assert.deepEqual(ongoing.body.map((c) => c.id).filter((id) => !id.startsWith('tzuchi-')), [now.body.id]);
+  assert.ok(ongoing.body.every((c) => Date.parse(c.startsAt) <= Date.now() && Date.parse(c.endsAt) > Date.now()));
+  const upcoming = await call('GET', '/campaigns?status=upcoming');
+  assert.ok(upcoming.body.some((c) => c.id === later.body.id));
+  assert.ok(upcoming.body.every((c) => Date.parse(c.startsAt) > Date.now()));
+  for (const c of [now, later]) await call('DELETE', `/campaigns/${c.body.id}`, { token: adminToken });
+
+  // Farley: 3rd Sunday, 8:00-11:00 in Sibu (UTC+8), so midnight to 03:00 UTC.
+  const farley = (await call('GET', '/campaigns?all=true')).body.filter((c) => c.id.startsWith('tzuchi-farley-'));
+  for (const c of farley) {
+    const start = new Date(c.startsAt);
+    assert.equal(start.getUTCDay(), 0);
+    assert.ok(start.getUTCDate() >= 15 && start.getUTCDate() <= 21);
+    assert.equal(start.getUTCHours(), 0);
+    assert.equal(new Date(c.endsAt).getUTCHours(), 3);
+  }
+
+  assert.equal((await call('POST', '/campaigns', { token: userToken, json: {} })).status, 403);
+  const backwards = await call('POST', '/campaigns', { token: adminToken, json: campaignJson(48, 24) });
+  assert.equal(backwards.status, 400);
+});
+
+const hoursFromNow = (h) => new Date(Date.now() + h * 3600e3).toISOString();
+const campaignJson = (startH, endH) => ({
+  title: 'Test campaign', locationName: 'Test hall', latitude: 2.29, longitude: 111.83,
+  startsAt: hoursFromNow(startH), endsAt: hoursFromNow(endH), acceptedCategoryIds: ['ewaste'],
+});
+
+test('campaign notifications: soon, then started, once each', async () => {
+  const notesFor = async (id) => {
+    const r = await call('GET', '/notifications', { token: userToken });
+    return r.body.filter((n) => n.type === 'campaign' && n.relatedEntityId === id);
+  };
+
+  // Far away: nobody is told yet.
+  const c = await call('POST', '/campaigns', { token: adminToken, json: campaignJson(24 * 30, 24 * 31) });
+  assert.equal(c.status, 201);
+  const id = c.body.id;
+  assert.equal((await notesFor(id)).length, 0);
+
+  // Moved to tomorrow: "coming soon", and an unrelated edit does not repeat it.
+  await call('PATCH', `/campaigns/${id}`, { token: adminToken, json: { startsAt: hoursFromNow(24), endsAt: hoursFromNow(30) } });
+  await call('PATCH', `/campaigns/${id}`, { token: adminToken, json: { description: 'Edited' } });
+  let notes = await notesFor(id);
+  assert.equal(notes.length, 1);
+  assert.match(notes[0].title, /coming soon/);
+
+  // Started: "happening now", once even when two checks run together.
+  await pool.query("UPDATE campaigns SET starts_at = now() - interval '1 minute' WHERE id = $1", [id]);
+  await Promise.all([sendCampaignNotifications(), sendCampaignNotifications()]);
+  notes = await notesFor(id);
+  assert.equal(notes.length, 2);
+  assert.ok(notes.some((n) => /happening now/.test(n.title)));
+
+  assert.equal((await call('PATCH', `/campaigns/${id}`, { token: adminToken, json: { endsAt: hoursFromNow(-5) } })).status, 400);
+
+  // Ended: hidden from the default list, still in ?all=true.
+  await pool.query("UPDATE campaigns SET starts_at = now() - interval '2 days', ends_at = now() - interval '1 day' WHERE id = $1", [id]);
+  assert.ok(!(await call('GET', '/campaigns')).body.some((x) => x.id === id));
+  assert.ok((await call('GET', '/campaigns?all=true')).body.some((x) => x.id === id));
+  assert.equal((await call('POST', `/campaigns/${id}/notify`, { token: adminToken })).status, 400);
+  assert.equal((await call('DELETE', `/campaigns/${id}`, { token: adminToken })).status, 204);
 });
 
 test('history + dashboard counts', async () => {

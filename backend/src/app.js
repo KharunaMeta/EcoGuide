@@ -35,6 +35,7 @@ const guide = require('./routes/wasteGuide');
 api.use('/categories', guide.categories);
 api.use('/waste-items', guide.items);
 api.use('/centres', require('./routes/centres'));
+api.use('/campaigns', require('./routes/campaigns'));
 api.use('/scan', require('./routes/scan'));
 api.use('/reports', require('./routes/reports'));
 api.use('/notifications', require('./routes/notifications'));

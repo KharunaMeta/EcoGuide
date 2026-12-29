@@ -9,6 +9,7 @@ import '../core/network/connectivity_cubit.dart';
 import '../core/storage/prefs_store.dart';
 import '../core/theme/eco_theme.dart';
 import '../features/authentication/cubit/auth_cubit.dart';
+import '../features/campaigns/cubit/campaigns_cubit.dart';
 import '../features/dashboard/cubit/dashboard_cubit.dart';
 import '../features/history/cubit/history_cubit.dart';
 import '../features/notifications/cubit/notifications_cubit.dart';
@@ -53,7 +54,7 @@ class _EcoGuideAppState extends State<EcoGuideApp> {
     final allowed = switch (n.type) {
       NotificationType.collectionReminder => prefs.flag(PrefsStore.prefCollectionReminders),
       NotificationType.reportUpdate => prefs.flag(PrefsStore.prefReportUpdates),
-      NotificationType.announcement => prefs.flag(PrefsStore.prefAnnouncements),
+      NotificationType.announcement || NotificationType.campaign => prefs.flag(PrefsStore.prefAnnouncements),
     };
     if (!allowed) return;
     final messenger = _messengerKey.currentState;
@@ -72,9 +73,14 @@ class _EcoGuideAppState extends State<EcoGuideApp> {
         action: SnackBarAction(
           label: 'View',
           textColor: Colors.white,
-          onPressed: () => _router.push(Routes.notifications),
+          onPressed: () => _router.push(
+            n.type == NotificationType.campaign && n.relatedEntityId != null
+                ? Routes.campaign(n.relatedEntityId!)
+                : Routes.notifications,
+          ),
         ),
-        duration: const Duration(seconds: 5),
+        duration: const Duration(seconds: 6),
+        persist: false, // otherwise a pop-up with a button never closes by itself
       ),
     );
   }
@@ -99,6 +105,7 @@ class _EcoGuideAppState extends State<EcoGuideApp> {
         BlocProvider(create: (_) => DashboardCubit(d.dashboard, d.events)),
         BlocProvider(create: (_) => WasteGuideCubit(d.wasteGuide, d.prefs)),
         BlocProvider(create: (_) => CentresCubit(d.centres, d.location)),
+        BlocProvider(create: (_) => CampaignsCubit(d.campaigns)),
         BlocProvider(create: (_) => ScannerCubit(d.scanner, d.images, d.history, d.permissions)),
         BlocProvider(create: (_) => ReportsCubit(d.reports, d.events)),
         BlocProvider(create: (_) => NotificationsCubit(d.notifications, d.events)),
@@ -128,10 +135,52 @@ class _EcoGuideAppState extends State<EcoGuideApp> {
   }
 }
 
-/// Loads user-scoped data after login and clears it after logout.
-class _SessionDataLoader extends StatelessWidget {
+/// Loads user-scoped data after login and clears it after logout. While the
+/// app is open it also refreshes campaigns and notifications regularly, so
+/// users hear about a campaign without restarting the app.
+class _SessionDataLoader extends StatefulWidget {
   const _SessionDataLoader({required this.child});
   final Widget child;
+
+  @override
+  State<_SessionDataLoader> createState() => _SessionDataLoaderState();
+}
+
+class _SessionDataLoaderState extends State<_SessionDataLoader> {
+  Timer? _timer;
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _startTimer();
+    // No polling in the background; catch up when the user comes back.
+    _lifecycle = AppLifecycleListener(
+      onHide: () => _timer?.cancel(),
+      onShow: () {
+        _refresh();
+        _startTimer();
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  void _startTimer() {
+    _timer?.cancel();
+    _timer = Timer.periodic(AppConfig.refreshInterval, (_) => _refresh());
+  }
+
+  void _refresh() {
+    if (context.read<AuthCubit>().state.status != AuthStatus.authenticated) return;
+    context.read<CampaignsCubit>().load();
+    context.read<NotificationsCubit>().load(silent: true);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -142,6 +191,7 @@ class _SessionDataLoader extends StatelessWidget {
           context.read<DashboardCubit>().load();
           context.read<WasteGuideCubit>().load();
           context.read<CentresCubit>().load();
+          context.read<CampaignsCubit>().load();
           context.read<ReportsCubit>().load();
           context.read<NotificationsCubit>().load();
           context.read<RemindersCubit>().load();
@@ -156,7 +206,7 @@ class _SessionDataLoader extends StatelessWidget {
           context.read<ScannerCubit>().reset();
         }
       },
-      child: child,
+      child: widget.child,
     );
   }
 }

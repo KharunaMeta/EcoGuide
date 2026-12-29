@@ -16,7 +16,7 @@ const sql = (file) => fs.readFileSync(path.join(__dirname, '..', 'sql', file), '
 
 const TABLES = [
   'device_tokens', 'scans', 'recycling_activities', 'collection_schedules', 'notifications',
-  'reports', 'recycling_centres', 'waste_items', 'waste_categories', 'tips', 'users',
+  'reports', 'campaigns', 'recycling_centres', 'waste_items', 'waste_categories', 'tips', 'users',
 ];
 
 async function ensureUser(client, { fullName, email, password, role }) {

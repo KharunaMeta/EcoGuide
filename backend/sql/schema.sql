@@ -54,6 +54,28 @@ CREATE TABLE IF NOT EXISTS recycling_centres (
   updated_at             TIMESTAMPTZ      NOT NULL DEFAULT now()
 );
 
+-- Recycling campaigns shown on the map (e.g. a weekend e-waste drive).
+CREATE TABLE IF NOT EXISTS campaigns (
+  id                     TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+  title                  TEXT             NOT NULL,
+  description            TEXT             NOT NULL DEFAULT '',
+  organiser              TEXT             NOT NULL DEFAULT '',
+  location_name          TEXT             NOT NULL,
+  latitude               DOUBLE PRECISION NOT NULL CHECK (latitude BETWEEN -90 AND 90),
+  longitude              DOUBLE PRECISION NOT NULL CHECK (longitude BETWEEN -180 AND 180),
+  starts_at              TIMESTAMPTZ      NOT NULL,
+  ends_at                TIMESTAMPTZ      NOT NULL,
+  accepted_category_ids  TEXT[]           NOT NULL DEFAULT '{}',
+  contact_number         TEXT,
+  is_demo                BOOLEAN          NOT NULL DEFAULT false,
+  upcoming_notified_at   TIMESTAMPTZ,                 -- set once "coming soon" has been sent
+  started_notified_at    TIMESTAMPTZ,                 -- set once "happening now" has been sent
+  created_at             TIMESTAMPTZ      NOT NULL DEFAULT now(),
+  updated_at             TIMESTAMPTZ      NOT NULL DEFAULT now(),
+  CHECK (ends_at > starts_at)
+);
+CREATE INDEX IF NOT EXISTS campaigns_dates_idx ON campaigns (ends_at, starts_at);
+
 -- Report ids start at 1001 so references look like "ECO-1001".
 CREATE SEQUENCE IF NOT EXISTS reports_id_seq START 1001;
 CREATE TABLE IF NOT EXISTS reports (
@@ -81,11 +103,15 @@ CREATE TABLE IF NOT EXISTS notifications (
   title             TEXT    NOT NULL,
   message           TEXT    NOT NULL,
   type              TEXT    NOT NULL DEFAULT 'announcement'
-                    CHECK (type IN ('collection_reminder', 'report_update', 'announcement')),
+                    CHECK (type IN ('collection_reminder', 'report_update', 'announcement', 'campaign')),
   is_read           BOOLEAN NOT NULL DEFAULT false,
   related_entity_id TEXT,
   created_at        TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+-- Databases created before campaigns existed: allow the new notification type.
+ALTER TABLE notifications DROP CONSTRAINT IF EXISTS notifications_type_check;
+ALTER TABLE notifications ADD CONSTRAINT notifications_type_check
+  CHECK (type IN ('collection_reminder', 'report_update', 'announcement', 'campaign'));
 CREATE INDEX IF NOT EXISTS notifications_user_idx ON notifications (user_id, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS collection_schedules (

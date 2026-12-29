@@ -56,6 +56,22 @@ const centre = (r) => {
   return json;
 };
 
+const campaign = (r) => ({
+  id: r.id,
+  title: r.title,
+  description: r.description,
+  organiser: r.organiser,
+  locationName: r.location_name,
+  latitude: r.latitude,
+  longitude: r.longitude,
+  startsAt: iso(r.starts_at),
+  endsAt: iso(r.ends_at),
+  acceptedCategoryIds: r.accepted_category_ids ?? [],
+  contactNumber: r.contact_number,
+  isDemo: r.is_demo,
+  updatedAt: iso(r.updated_at),
+});
+
 const report = (r) => ({
   id: String(r.id),
   userId: String(r.user_id),
@@ -110,4 +126,4 @@ const scan = (r) => ({
   confirmationStatus: r.confirmation_status,
 });
 
-module.exports = { user, category, wasteItem, centre, report, notification, reminder, activity, scan };
+module.exports = { user, category, wasteItem, centre, campaign, report, notification, reminder, activity, scan };

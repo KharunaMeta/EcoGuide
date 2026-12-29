@@ -1,3 +1,4 @@
+import '../../features/campaigns/data/campaign_models.dart';
 import '../../features/history/data/history_models.dart';
 import '../../features/notifications/data/notification_models.dart';
 import '../../features/recycling_centres/data/centre_models.dart';
@@ -412,7 +413,142 @@ class MockData {
       updatedAt: _updated,
       isDemo: true,
     ),
+    // Real facility, reported by SMC, The Star and DayakDaily in April 2022.
+    // The pin is the middle of Jalan Mantis, not the exact building.
+    RecyclingCentre(
+      id: 'c7',
+      name: 'SMC E-waste Collection Centre — Grand Height',
+      address: 'Taman Grand Heights, Jalan Mantis, Sibu',
+      latitude: 2.2522,
+      longitude: 111.8503,
+      acceptedCategoryIds: const ['ewaste'],
+      operatingHours: 'Saturdays, 8:00 AM – 12:00 noon (reported in 2022, confirm with SMC before you go)',
+      description:
+          'E-waste collection centre opened by Sibu Municipal Council in April 2022. The map pin is approximate.',
+      updatedAt: DateTime(2026, 12, 23),
+    ),
+    // Real places. Source: Tzu Chi Malaysia / Tzu Chi Sarawak recycling pages, checked 24 Dec 2026.
+    RecyclingCentre(
+      id: 'c8',
+      name: 'Tzu Chi Recycling Centre — Rejang Park',
+      address: 'Lot 1605, Lorong Rejang Park 14, 96000 Sibu',
+      latitude: 2.3086,
+      longitude: 111.8384,
+      acceptedCategoryIds: const ['paper', 'plastic', 'metal'],
+      operatingHours: 'Mon–Sat, 9:00 – 11:00 AM (closing time varies by source, confirm first)',
+      contactNumber: '084-349 712',
+      description:
+          'Run by Tzu Chi volunteers. Accepted items are typical for Tzu Chi, not confirmed for this point. Call before you go.',
+      updatedAt: DateTime(2026, 12, 24),
+    ),
+    RecyclingCentre(
+      id: 'c9',
+      name: 'Tzu Chi Recycling Centre — Pahlawan Bus Terminal',
+      address: 'Lorong Pahlawan 7, 96000 Sibu',
+      latitude: 2.3053,
+      longitude: 111.8499,
+      acceptedCategoryIds: const ['paper', 'plastic', 'metal'],
+      operatingHours: 'Sundays, 2:00 – 4:00 PM',
+      contactNumber: '084-349 712',
+      description:
+          'Run by Tzu Chi volunteers. The pin marks the bus terminal, not the exact spot. Accepted items are typical for Tzu Chi, not confirmed for this point. Call before you go.',
+      updatedAt: DateTime(2026, 12, 24),
+    ),
+    RecyclingCentre(
+      id: 'c10',
+      name: 'Tzu Chi Recycling Centre — Taman Seduan',
+      address: 'Lorong Taman Seduan 8, 96000 Sibu',
+      latitude: 2.3121,
+      longitude: 111.8452,
+      acceptedCategoryIds: const ['paper', 'plastic', 'metal'],
+      operatingHours: 'Sundays, 7:00 – 8:00 AM',
+      contactNumber: '084-349 712',
+      description:
+          'Run by Tzu Chi volunteers. Accepted items are typical for Tzu Chi, not confirmed for this point. Call before you go.',
+      updatedAt: DateTime(2026, 12, 24),
+    ),
+    RecyclingCentre(
+      id: 'c11',
+      name: 'Tzu Chi Recycling Point — Farley',
+      address: 'Farley, Sibu',
+      latitude: 2.2656,
+      longitude: 111.862,
+      acceptedCategoryIds: const ['paper', 'plastic', 'metal'],
+      operatingHours: 'Every 3rd Sunday of the month, 8:00 – 11:00 AM (one source says 4th Sunday, confirm first)',
+      contactNumber: '084-349 712',
+      description:
+          'Monthly collection point run by Tzu Chi volunteers. Accepted items are typical for Tzu Chi, not confirmed for this point. Call before you go.',
+      updatedAt: DateTime(2026, 12, 24),
+    ),
   ];
+
+  /// Real event: Tzu Chi's Sarawak page lists Farley as "every 3rd Sunday of the
+  /// month, 8.00am-11.00am" (checked 30 Dec 2026). Add the 2028 dates here and in
+  /// backend/sql/seed.sql when they are due.
+  static final List<RecyclingCampaign> realCampaigns = [
+    for (final (month, day) in const [
+      (1, 17), (2, 21), (3, 21), (4, 18), (5, 16), (6, 20),
+      (7, 18), (8, 15), (9, 19), (10, 17), (11, 21), (12, 19),
+    ])
+      RecyclingCampaign(
+        id: 'tzuchi-farley-2027-${month.toString().padLeft(2, '0')}',
+        title: 'Tzu Chi Monthly Recycling Collection — Farley',
+        description:
+            'Tzu Chi volunteers collect recyclables here every 3rd Sunday of the month. Dates and accepted items are not confirmed for Sibu, so call before you go.',
+        organiser: 'Tzu Chi Sibu',
+        locationName: 'Farley, Sibu',
+        latitude: 2.2656,
+        longitude: 111.8620,
+        startsAt: DateTime(2027, month, day, 8),
+        endsAt: DateTime(2027, month, day, 11),
+        acceptedCategoryIds: const ['paper', 'plastic', 'metal'],
+        contactNumber: '084-349 712',
+      ),
+  ];
+
+  /// Sample campaigns around [now] so the demo always has one ongoing, one
+  /// starting soon and one further away. NOT real events.
+  static List<RecyclingCampaign> campaigns(DateTime now) => [
+        RecyclingCampaign(
+          id: 'camp1',
+          title: 'Demo E-waste Drive',
+          description: 'Sample campaign for demonstration. Bring old phones, chargers and small electronics.',
+          organiser: 'Sample organiser',
+          locationName: 'Sample venue, Sibu town centre',
+          latitude: 2.2905,
+          longitude: 111.8288,
+          startsAt: now.subtract(const Duration(days: 1)),
+          endsAt: now.add(const Duration(days: 2)),
+          acceptedCategoryIds: const ['ewaste', 'hazardous'],
+          isDemo: true,
+        ),
+        RecyclingCampaign(
+          id: 'camp2',
+          title: 'Demo Community Recycling Day',
+          description: 'Sample campaign for demonstration. Sort paper, plastic and metal before you come.',
+          organiser: 'Sample organiser',
+          locationName: 'Sample venue, Sibu riverside',
+          latitude: 2.2842,
+          longitude: 111.8362,
+          startsAt: DateTime(now.year, now.month, now.day + 2, 8),
+          endsAt: DateTime(now.year, now.month, now.day + 2, 13),
+          acceptedCategoryIds: const ['paper', 'plastic', 'metal'],
+          isDemo: true,
+        ),
+        RecyclingCampaign(
+          id: 'camp3',
+          title: 'Demo Textile Collection Week',
+          description: 'Sample campaign for demonstration. Clean, dry clothes and fabric only.',
+          organiser: 'Sample organiser',
+          locationName: 'Sample venue, Sibu campus area',
+          latitude: 2.3040,
+          longitude: 111.8420,
+          startsAt: DateTime(now.year, now.month, now.day + 12, 9),
+          endsAt: DateTime(now.year, now.month, now.day + 19, 17),
+          acceptedCategoryIds: const ['textiles'],
+          isDemo: true,
+        ),
+      ];
 
   static const List<String> tips = [
     'Rinse bottles and jars quickly before recycling. A clean item is far more likely to be accepted.',

@@ -8,6 +8,7 @@ import '../core/storage/prefs_store.dart';
 import '../core/storage/token_storage.dart';
 import '../core/utils/app_events.dart';
 import '../features/authentication/data/auth_repository.dart';
+import '../features/campaigns/data/campaign_repository.dart';
 import '../features/dashboard/data/dashboard_repository.dart';
 import '../features/history/data/history_repository.dart';
 import '../features/notifications/data/notification_repository.dart';
@@ -38,6 +39,7 @@ class AppDependencies {
     required this.dashboard,
     required this.wasteGuide,
     required this.centres,
+    required this.campaigns,
     required this.scanner,
     required this.reports,
     required this.notifications,
@@ -60,6 +62,7 @@ class AppDependencies {
   final DashboardRepository dashboard;
   final WasteGuideRepository wasteGuide;
   final CentreRepository centres;
+  final CampaignRepository campaigns;
   final ScannerRepository scanner;
   final ReportRepository reports;
   final NotificationRepository notifications;
@@ -101,6 +104,10 @@ class AppDependencies {
         dashboard: MockDashboardRepository(history: history, reports: reports, reminders: reminders),
         wasteGuide: CachedWasteGuideRepository(remote: MockWasteGuideRepository(network), cache: cache),
         centres: CachedCentreRepository(remote: MockCentreRepository(network), cache: cache),
+        campaigns: CachedCampaignRepository(
+          remote: MockCampaignRepository(network: network, session: session, notifications: notifications),
+          cache: cache,
+        ),
         scanner: MockScannerRepository(network),
         reports: reports,
         notifications: notifications,
@@ -124,6 +131,7 @@ class AppDependencies {
       dashboard: ApiDashboardRepository(api),
       wasteGuide: CachedWasteGuideRepository(remote: ApiWasteGuideRepository(api), cache: cache),
       centres: CachedCentreRepository(remote: ApiCentreRepository(api), cache: cache),
+      campaigns: CachedCampaignRepository(remote: ApiCampaignRepository(api), cache: cache),
       scanner: ApiScannerRepository(api),
       reports: ApiReportRepository(api),
       notifications: ApiNotificationRepository(api),

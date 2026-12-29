@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../features/authentication/cubit/auth_cubit.dart';
 import '../features/authentication/presentation/login_screen.dart';
 import '../features/authentication/presentation/register_screen.dart';
+import '../features/campaigns/presentation/campaign_details_screen.dart';
 import '../features/dashboard/presentation/home_screen.dart';
 import '../features/history/presentation/history_screen.dart';
 import '../features/notifications/presentation/notifications_screen.dart';
@@ -73,6 +74,7 @@ class Routes {
   static const myReports = '/reports';
   static String wasteItem(String id) => '/waste-item/$id';
   static String centre(String id) => '/centre/$id';
+  static String campaign(String id) => '/campaign/$id';
   static String report(String id) => '/reports/$id';
   static String reportConfirmation(String id) => '/report/done/$id';
 }
@@ -118,6 +120,10 @@ GoRouter buildRouter(AuthCubit auth) {
       GoRoute(
         path: '/centre/:id',
         builder: (_, s) => CentreDetailsScreen(centreId: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/campaign/:id',
+        builder: (_, s) => CampaignDetailsScreen(campaignId: s.pathParameters['id']!),
       ),
 
       // Scanner flow (full-screen, outside the tab bar)

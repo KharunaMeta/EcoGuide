@@ -17,6 +17,9 @@ import '../../../core/widgets/eco_illustrations.dart';
 import '../../../core/widgets/eco_map_view.dart';
 import '../../../core/widgets/eco_search_bar.dart';
 import '../../../core/widgets/eco_states.dart';
+import '../../campaigns/cubit/campaigns_cubit.dart';
+import '../../campaigns/data/campaign_models.dart';
+import '../../campaigns/presentation/campaign_card.dart';
 import '../../waste_guide/cubit/waste_guide_cubit.dart';
 import '../../waste_guide/data/waste_models.dart';
 import '../cubit/centres_cubit.dart';
@@ -31,6 +34,8 @@ class NearbyScreen extends StatefulWidget {
 
 class _NearbyScreenState extends State<NearbyScreen> {
   final _search = TextEditingController();
+  bool _campaignsOnly = false;
+  String? _selectedCampaignId;
 
   @override
   void dispose() {
@@ -76,6 +81,7 @@ class _NearbyScreenState extends State<NearbyScreen> {
   Widget build(BuildContext context) {
     final cubit = context.read<CentresCubit>();
     final guide = context.watch<WasteGuideCubit>().state;
+    final campaigns = context.watch<CampaignsCubit>().state;
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -83,8 +89,11 @@ class _NearbyScreenState extends State<NearbyScreen> {
           listenWhen: (a, b) => a.query != b.query && b.query != _search.text,
           listener: (_, s) => _search.text = s.query,
           builder: (context, state) {
-            // Filter chips: only categories that at least one centre accepts.
-            final acceptedIds = {for (final c in state.centres) ...c.acceptedCategoryIds};
+            // Filter chips: only categories that at least one centre or campaign accepts.
+            final acceptedIds = {
+              for (final c in state.centres) ...c.acceptedCategoryIds,
+              for (final c in campaigns.active) ...c.acceptedCategoryIds,
+            };
             final chipCategories = guide.categories.where((c) => acceptedIds.contains(c.id)).toList();
 
             return Column(
@@ -149,8 +158,17 @@ class _NearbyScreenState extends State<NearbyScreen> {
                 EcoChipRow(children: [
                   EcoFilterChip(
                     label: 'All',
-                    selected: state.categoryFilter == null,
-                    onSelected: () => cubit.setCategoryFilter(null),
+                    selected: state.categoryFilter == null && !_campaignsOnly,
+                    onSelected: () {
+                      setState(() => _campaignsOnly = false);
+                      cubit.setCategoryFilter(null);
+                    },
+                  ),
+                  EcoFilterChip(
+                    label: 'Campaigns',
+                    icon: Icons.campaign_rounded,
+                    selected: _campaignsOnly,
+                    onSelected: () => setState(() => _campaignsOnly = !_campaignsOnly),
                   ),
                   for (final c in chipCategories)
                     EcoFilterChip(
@@ -163,16 +181,39 @@ class _NearbyScreenState extends State<NearbyScreen> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(EcoSpacing.screen, 4, EcoSpacing.screen, 8),
                   child: Text(
-                    'Distances from ${state.referenceLabel}. Sample data: facilities are demonstration entries, not verified locations.',
+                    'Distances from ${state.referenceLabel}.'
+                    '${state.centres.any((c) => c.isDemo) || campaigns.active.any((c) => c.isDemo) ? ' Entries marked as demonstration or sample are not real.' : ''}',
                     style: EcoText.caption,
                   ),
                 ),
-                if (state.fromCache)
+                if (state.fromCache || campaigns.fromCache)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(EcoSpacing.screen, 0, EcoSpacing.screen, 8),
-                    child: const EcoOfflineBanner(message: 'Showing saved centres. Live map data may be unavailable offline.'),
+                    child: const EcoOfflineBanner(message: 'Showing saved centres and campaigns. Live map data may be unavailable offline.'),
                   ),
-                Expanded(child: _Content(state: state, categories: guide.categories, onDirections: (c) => _directions(context, c))),
+                Expanded(
+                  child: _Content(
+                    state: state,
+                    campaigns: campaigns,
+                    campaignsOnly: _campaignsOnly,
+                    selectedCampaignId: _selectedCampaignId,
+                    categories: guide.categories,
+                    onDirections: (c) => _directions(context, c),
+                    onSelectCentre: (id) {
+                      setState(() => _selectedCampaignId = null);
+                      cubit.select(id);
+                    },
+                    onSelectCampaign: (id) {
+                      setState(() => _selectedCampaignId = id);
+                      cubit.select(null);
+                    },
+                    onClearFilters: () {
+                      setState(() => _campaignsOnly = false);
+                      cubit.setQuery('');
+                      cubit.setCategoryFilter(null);
+                    },
+                  ),
+                ),
               ],
             );
           },
@@ -240,138 +281,186 @@ class _ModeToggle extends StatelessWidget {
 }
 
 class _Content extends StatelessWidget {
-  const _Content({required this.state, required this.categories, required this.onDirections});
+  const _Content({
+    required this.state,
+    required this.campaigns,
+    required this.campaignsOnly,
+    required this.selectedCampaignId,
+    required this.categories,
+    required this.onDirections,
+    required this.onSelectCentre,
+    required this.onSelectCampaign,
+    required this.onClearFilters,
+  });
 
   final CentresState state;
+  final CampaignsState campaigns;
+  final bool campaignsOnly;
+  final String? selectedCampaignId;
   final List<WasteCategory> categories;
   final ValueChanged<RecyclingCentre> onDirections;
+  final ValueChanged<String> onSelectCentre;
+  final ValueChanged<String> onSelectCampaign;
+  final VoidCallback onClearFilters;
+
+  /// The search box and material filter apply to campaigns too.
+  List<RecyclingCampaign> get _visibleCampaigns {
+    final q = state.query.trim().toLowerCase();
+    return campaigns.active.where((c) {
+      if (state.categoryFilter != null && !c.acceptedCategoryIds.contains(state.categoryFilter)) return false;
+      return q.isEmpty || c.title.toLowerCase().contains(q) || c.locationName.toLowerCase().contains(q);
+    }).toList();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final cubit = context.read<CentresCubit>();
-    switch (state.status) {
+    final status = campaignsOnly ? campaigns.status : state.status;
+    switch (status) {
       case ViewStatus.initial:
       case ViewStatus.loading:
         return const EcoLoadingState();
       case ViewStatus.error:
         return EcoErrorState(
-          title: 'Could not load centres',
-          message: state.errorMessage ?? 'Please check your connection and try again.',
-          onRetry: cubit.load,
+          title: campaignsOnly ? 'Could not load campaigns' : 'Could not load centres',
+          message: (campaignsOnly ? campaigns.errorMessage : state.errorMessage) ??
+              'Please check your connection and try again.',
+          onRetry: () {
+            context.read<CentresCubit>().load();
+            context.read<CampaignsCubit>().load();
+          },
         );
       case ViewStatus.empty:
+      case ViewStatus.success:
+        break;
+    }
+
+    final shownCampaigns = _visibleCampaigns;
+    final entries = campaignsOnly ? const <CentreEntry>[] : state.visible;
+    if (entries.isEmpty && shownCampaigns.isEmpty) {
+      final filtered = state.query.trim().isNotEmpty || state.categoryFilter != null;
+      if (campaignsOnly && !filtered) {
+        return const EcoEmptyState(
+          title: 'No campaigns right now',
+          message: 'We will notify you when a recycling campaign in Sibu is coming up.',
+          illustration: EcoIllustrationType.map,
+        );
+      }
+      if (!filtered) {
         return const EcoEmptyState(
           title: 'No centres yet',
           message: 'Recycling centre information will appear here once it is available.',
           illustration: EcoIllustrationType.map,
         );
-      case ViewStatus.success:
-        break;
-    }
-
-    final entries = state.visible;
-    if (entries.isEmpty) {
+      }
       return EcoEmptyState(
-        title: 'No matching centres',
-        message: 'No centre matches these filters. Try a different material or clear the search.',
+        title: 'Nothing matches',
+        message: 'No centre or campaign matches these filters. Try a different material or clear the search.',
         illustration: EcoIllustrationType.map,
         actionLabel: 'Clear filters',
-        onAction: () {
-          cubit.setQuery('');
-          cubit.setCategoryFilter(null);
-        },
+        onAction: onClearFilters,
       );
     }
-
-    void open(CentreEntry e) => context.push(Routes.centre(e.centre.id));
 
     if (state.viewMode == CentreViewMode.list) {
       return LayoutBuilder(builder: (context, box) {
         final hPad = ((box.maxWidth - EcoLayout.maxContentWidth) / 2).clamp(EcoSpacing.screen, 4000.0).toDouble();
-        return ListView.separated(
+        return ListView(
           padding: EdgeInsets.fromLTRB(hPad, 6, hPad, EcoSpacing.xl),
-          itemCount: entries.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 14),
-          itemBuilder: (_, i) => EcoCentreCard(
-            entry: entries[i],
-            categories: categories,
-            onTap: () => open(entries[i]),
-            onDirections: () => onDirections(entries[i].centre),
-          ),
+          children: _cards(context, shownCampaigns, entries),
         );
       });
     }
 
-    // Map mode: demo map + draggable bottom sheet of facility cards.
-    final ordered = [
-      ...entries.where((e) => e.centre.id == state.selectedId),
-      ...entries.where((e) => e.centre.id != state.selectedId),
-    ];
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: EcoMapView(
-            centres: [for (final e in entries) e.centre],
-            refLat: state.refLat,
-            refLng: state.refLng,
-            showUser: true,
-            selectedId: state.selectedId,
-            onSelect: cubit.select,
+    // Map mode: street map + draggable bottom sheet with the same cards.
+    const sheetSize = 0.34;
+    return LayoutBuilder(builder: (context, box) {
+      return Stack(
+        children: [
+          Positioned.fill(
+            child: EcoMapView(
+              centres: [for (final e in entries) e.centre],
+              campaigns: shownCampaigns,
+              refLat: state.refLat,
+              refLng: state.refLng,
+              selectedId: state.selectedId,
+              selectedCampaignId: selectedCampaignId,
+              onSelect: onSelectCentre,
+              onSelectCampaign: onSelectCampaign,
+              bottomInset: box.maxHeight * sheetSize,
+            ),
           ),
-        ),
-        DraggableScrollableSheet(
-          initialChildSize: 0.34,
-          minChildSize: 0.13,
-          maxChildSize: 0.88,
-          snap: true,
-          snapSizes: const [0.13, 0.34, 0.88],
-          builder: (context, controller) {
-            return Container(
+          DraggableScrollableSheet(
+            initialChildSize: sheetSize,
+            minChildSize: 0.13,
+            maxChildSize: 0.88,
+            snap: true,
+            snapSizes: const [0.13, sheetSize, 0.88],
+            builder: (context, controller) => Container(
               decoration: const BoxDecoration(
                 color: EcoColors.vanilla,
                 borderRadius: BorderRadius.vertical(top: Radius.circular(EcoRadius.sheet)),
                 border: Border(top: BorderSide(color: Colors.white, width: 3)),
                 boxShadow: [BoxShadow(color: Color(0x33304528), blurRadius: 18, offset: Offset(0, -4))],
               ),
-              child: ListView.separated(
+              child: ListView(
                 controller: controller,
                 padding: const EdgeInsets.fromLTRB(EcoSpacing.screen, 8, EcoSpacing.screen, EcoSpacing.xl),
-                itemCount: ordered.length + 1,
-                separatorBuilder: (_, __) => const SizedBox(height: 12),
-                itemBuilder: (_, i) {
-                  if (i == 0) {
-                    return Column(
-                      children: [
-                        Container(
-                          width: 40,
-                          height: 5,
-                          decoration: BoxDecoration(color: EcoColors.sage, borderRadius: BorderRadius.circular(3)),
-                        ),
-                        const SizedBox(height: 10),
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            '${entries.length} ${entries.length == 1 ? 'centre' : 'centres'}, nearest first',
-                            style: EcoText.section,
-                          ),
-                        ),
-                      ],
-                    );
-                  }
-                  final e = ordered[i - 1];
-                  return EcoCentreCard(
-                    entry: e,
-                    categories: categories,
-                    highlighted: e.centre.id == state.selectedId,
-                    onTap: () => open(e),
-                    onDirections: () => onDirections(e.centre),
-                  );
-                },
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 5,
+                      decoration: BoxDecoration(color: EcoColors.sage, borderRadius: BorderRadius.circular(3)),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  ..._cards(context, shownCampaigns, entries),
+                ],
               ),
-            );
-          },
-        ),
+            ),
+          ),
+        ],
+      );
+    });
+  }
+
+  /// Campaigns, then centres nearest first. A pin tapped on the map moves its
+  /// card to the very top so it is visible without scrolling.
+  List<Widget> _cards(BuildContext context, List<RecyclingCampaign> shownCampaigns, List<CentreEntry> entries) {
+    Widget campaignCard(RecyclingCampaign c) => CampaignCard(
+          campaign: c,
+          phase: campaigns.phaseOf(c),
+          highlighted: c.id == selectedCampaignId,
+          onTap: () => context.push(Routes.campaign(c.id)),
+        );
+    Widget centreCard(CentreEntry e) => EcoCentreCard(
+          entry: e,
+          categories: categories,
+          highlighted: e.centre.id == state.selectedId,
+          onTap: () => context.push(Routes.centre(e.centre.id)),
+          onDirections: () => onDirections(e.centre),
+        );
+
+    final onMap = state.viewMode == CentreViewMode.map;
+    bool campaignSelected(RecyclingCampaign c) => onMap && c.id == selectedCampaignId;
+    bool centreSelected(CentreEntry e) => onMap && e.centre.id == state.selectedId;
+
+    final otherCampaigns = shownCampaigns.where((c) => !campaignSelected(c));
+    final otherCentres = entries.where((e) => !centreSelected(e));
+    final widgets = <Widget>[
+      ...shownCampaigns.where(campaignSelected).map(campaignCard),
+      ...entries.where(centreSelected).map(centreCard),
+      if (otherCampaigns.isNotEmpty) ...[
+        const EcoSectionHeader(title: 'Recycling campaigns'),
+        ...otherCampaigns.map(campaignCard),
       ],
-    );
+      if (otherCentres.isNotEmpty) ...[
+        EcoSectionHeader(title: '${entries.length} ${entries.length == 1 ? 'centre' : 'centres'}, nearest first'),
+        ...otherCentres.map(centreCard),
+      ],
+    ];
+    return [
+      for (final w in widgets) Padding(padding: const EdgeInsets.only(bottom: 12), child: w),
+    ];
   }
 }

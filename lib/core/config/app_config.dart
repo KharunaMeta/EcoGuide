@@ -22,6 +22,10 @@ class AppConfig {
   static const bool useMockData =
       bool.fromEnvironment('USE_MOCK_DATA', defaultValue: true);
 
+  /// Also show the demo centres and sample campaigns (not real places or events),
+  /// e.g. to present an ongoing campaign: --dart-define=SHOW_SAMPLE_DATA=true
+  static const bool showSampleData = bool.fromEnvironment('SHOW_SAMPLE_DATA');
+
   /// 10.0.2.2 is the Android emulator's alias for the host machine's localhost.
   static const String apiBaseUrl =
       String.fromEnvironment('API_BASE_URL', defaultValue: 'http://10.0.2.2:3000/api');
@@ -35,6 +39,21 @@ class AppConfig {
   static const double referenceLng = 111.8305;
   static const String defaultLocationLabel = 'Sibu, Sarawak';
   static const double demoAreaRadiusKm = 100;
+
+  /// Android application id; OpenStreetMap asks apps to identify themselves.
+  static const String androidPackage = 'com.ecoguide.ecoguide';
+
+  /// Map tiles. OpenStreetMap's public server is fine for development and small
+  /// demos; use another provider (e.g. --dart-define=MAP_TILE_URL=...) for a real launch.
+  static const String mapTileUrl =
+      String.fromEnvironment('MAP_TILE_URL', defaultValue: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png');
+
+  /// Demo mode: announce a campaign this long before it starts. The backend has
+  /// its own setting, CAMPAIGN_LEAD_HOURS.
+  static const Duration campaignLeadTime = Duration(hours: 72);
+
+  /// How often campaigns and notifications are refreshed while the app is open.
+  static const Duration refreshInterval = Duration(minutes: 1);
 
   static const int maxImageBytes = 10 * 1024 * 1024;
   static const List<String> allowedImageExtensions = ['jpg', 'jpeg', 'png', 'webp', 'heic'];
