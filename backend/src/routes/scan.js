@@ -1,7 +1,8 @@
 const express = require('express');
 const { query, one } = require('../db');
 const map = require('../utils/mappers');
-const { HttpError, badRequest } = require('../utils/errors');
+const v = require('../utils/validate');
+const { HttpError, badRequest, notFound } = require('../utils/errors');
 const { requireAuth } = require('../middleware/auth');
 const { imageUpload } = require('../middleware/upload');
 const { identifyWaste, geminiEnabled } = require('../services/gemini');
@@ -19,7 +20,9 @@ const aiUnavailable = () =>
 
 /**
  * POST /api/scan  (multipart, file field "image")
- * → { identified: true, id, suggestedItem, suggestedCategory, matchedWasteItemId, createdAt, confirmationStatus }
+ * → { identified: true, id, suggestedItem, suggestedCategory, matchedWasteItemId,
+ *     aiDisposalSteps, aiWarnings, createdAt, confirmationStatus }
+ *   aiDisposalSteps / aiWarnings are only filled when the item is not in the waste guide
  * → { identified: false }  when nothing recognisable is in the photo
  */
 router.post('/', requireAuth, imageUpload, async (req, res) => {
@@ -40,10 +43,39 @@ router.post('/', requireAuth, imageUpload, async (req, res) => {
 
   const categoryName = categories.find((c) => c.id === result.categoryId)?.name ?? 'General waste';
   const row = await one(
-    `INSERT INTO scans (user_id, suggested_item, suggested_category, matched_waste_item_id)
-     VALUES ($1, $2, $3, $4) RETURNING *`,
-    [req.user.id, result.suggestedItem, categoryName, result.matchedWasteItemId],
+    `INSERT INTO scans (user_id, suggested_item, suggested_category, matched_waste_item_id, ai_disposal_steps, ai_warnings)
+     VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+    [
+      req.user.id,
+      result.suggestedItem,
+      categoryName,
+      result.matchedWasteItemId,
+      result.disposalSteps,
+      result.warnings,
+    ],
   );
+  res.json(map.scan(row));
+});
+
+/**
+ * PATCH /api/scan/:id  { confirmationStatus: "confirmed" }
+ *                      { confirmationStatus: "corrected", wasteItemId }
+ * Saves whether the AI was right. suggested_item keeps the AI's own answer, so
+ * confirmed vs corrected rows show how accurate the scanner is.
+ */
+router.patch('/:id', requireAuth, async (req, res) => {
+  const body = req.body ?? {};
+  const status = v.oneOf(body.confirmationStatus, 'confirmationStatus', ['confirmed', 'corrected']);
+  const wasteItemId = status === 'corrected' ? v.str(body.wasteItemId, 'wasteItemId', { max: 100 }) : null;
+  if (!/^\d{1,18}$/.test(req.params.id)) throw notFound('Scan not found.');
+
+  const row = await one(
+    `UPDATE scans
+        SET confirmation_status = $1, matched_waste_item_id = COALESCE($2, matched_waste_item_id)
+      WHERE id = $3 AND user_id = $4 RETURNING *`,
+    [status, wasteItemId, req.params.id, req.user.id],
+  );
+  if (!row) throw notFound('Scan not found.');
   res.json(map.scan(row));
 });
 

@@ -138,7 +138,8 @@ A wrong password gets `401` **with** a `message`, which the app shows on the log
 | POST/PATCH/DELETE 👑 | `/schedules`, `/schedules/:id` | `{ title, scheduledDateTime, category?, location? }` |
 | POST 👑 | `/schedules/:id/notify` | send that reminder now (demo button) |
 | GET/POST 🔒 | `/history` | `{ wasteItemId, activityType: "scanned"\|"confirmed_recycling" }` |
-| POST 🔒 | `/scan` | multipart file `image` → `{ identified, suggestedItem, suggestedCategory, matchedWasteItemId, ... }` |
+| POST 🔒 | `/scan` | multipart file `image` → `{ identified, suggestedItem, suggestedCategory, matchedWasteItemId, aiDisposalSteps, aiWarnings, ... }` |
+| PATCH 🔒 | `/scan/:id` | `{ confirmationStatus: "confirmed" }` or `{ confirmationStatus: "corrected", wasteItemId }` |
 | POST/DELETE 🔒 | `/devices` | `{ token, platform? }` — FCM device token |
 | GET | `/health` | server + database status |
 
@@ -158,6 +159,8 @@ The starter data adds a real event, Tzu Chi's monthly Farley collection (2027 da
   centres, hours and schedules are the app's **demo** data — replace them with real Sibu data.
 - **Chua (AI):** `/scan` sends the photo to Gemini with our category and item lists and maps the
   answer to a known waste item (`src/services/gemini.js`). Set `GEMINI_API_KEY` (Google AI Studio).
+  Items that are not in the guide get AI-written steps, which the app shows with a disclaimer.
+  Existing databases: run `npm run db:setup` once to add the new `scans` columns.
   The key stays on the server. Without a key the endpoint returns 422 and the app shows
   "Item identification is unavailable".
 - **Kharuna (frontend):** for push notifications the app still needs Firebase set up
@@ -169,7 +172,7 @@ The starter data adds a real event, Tzu Chi's monthly Farley collection (2027 da
 
 ## Tests
 
-`npm test` runs 19 end-to-end checks (auth, guide, centres, campaigns, reports with photo upload, notifications,
+`npm test` runs 23 end-to-end checks (auth, guide, centres, campaigns, reports with photo upload, notifications,
 reminders, history, dashboard, scanner, admin permissions).
 **Use a separate test database** — the tests create data and send test reminders to every user.
 
@@ -185,4 +188,5 @@ src/services/                     storage (photos), push (FCM), notify, gemini, 
 src/middleware/                   JWT auth, image upload
 src/utils/                        validation, row → JSON mappers, errors
 test/api.test.js                  end-to-end tests
+test/scan.test.js                 scanner tests (uses a fake Gemini, no key needed)
 ```

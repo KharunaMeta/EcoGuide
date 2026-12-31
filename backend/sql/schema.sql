@@ -144,6 +144,9 @@ CREATE TABLE IF NOT EXISTS scans (
                          CHECK (confirmation_status IN ('pending', 'confirmed', 'corrected', 'rejected')),
   created_at             TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+-- Disposal steps written by Gemini for items that are not in waste_items yet (empty when matched).
+ALTER TABLE scans ADD COLUMN IF NOT EXISTS ai_disposal_steps TEXT[] NOT NULL DEFAULT '{}';
+ALTER TABLE scans ADD COLUMN IF NOT EXISTS ai_warnings       TEXT[] NOT NULL DEFAULT '{}';
 
 -- Firebase Cloud Messaging device tokens (one user can have several devices).
 CREATE TABLE IF NOT EXISTS device_tokens (

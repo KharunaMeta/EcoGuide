@@ -19,6 +19,10 @@ import '../../waste_guide/data/waste_models.dart';
 import '../cubit/scanner_cubit.dart';
 import '../data/scan_models.dart';
 
+const _aiStepsDisclaimer =
+    'These steps were written by AI because this item is not in our guide yet. They may not be accurate. '
+    'Steps for new items will be added to the guide in the future.';
+
 class ScanResultScreen extends StatelessWidget {
   const ScanResultScreen({super.key});
 
@@ -244,6 +248,12 @@ class _ResultBody extends StatelessWidget {
                 iconAsset: EcoAssets.icon('guide'),
                 onPressed: () => context.push(Routes.wasteItem(matched.id)),
               ),
+            ] else if (result.aiDisposalSteps.isNotEmpty) ...[
+              Text('How to dispose of it', style: EcoText.section),
+              const SizedBox(height: 10),
+              const EcoDemoNotice(message: _aiStepsDisclaimer),
+              const SizedBox(height: 10),
+              _AiDisposalSteps(steps: result.aiDisposalSteps, warnings: result.aiWarnings),
             ] else
               EcoCard(
                 child: Column(
@@ -352,28 +362,60 @@ class _DisposalSummary extends StatelessWidget {
         children: [
           EcoStatusIndicator(label: item.disposalStatus.label, style: StatusStyles.disposal(item.disposalStatus)),
           const SizedBox(height: 12),
-          for (final line in item.disposalInstructions.take(3))
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 24,
-                    height: 24,
-                    margin: const EdgeInsets.only(top: 1),
-                    decoration: const BoxDecoration(color: EcoColors.pistachio, shape: BoxShape.circle),
-                    child: const Icon(Icons.check_rounded, size: 16, color: EcoColors.meadow),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(child: Text(line, style: EcoText.body)),
-                ],
-              ),
-            ),
+          for (final line in item.disposalInstructions.take(3)) _StepLine(line),
           if (item.warnings.isNotEmpty) ...[
             const SizedBox(height: 4),
             EcoWarningBox(warnings: item.warnings, title: 'Please note'),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Steps Gemini wrote for an item that is not in the waste guide.
+class _AiDisposalSteps extends StatelessWidget {
+  const _AiDisposalSteps({required this.steps, required this.warnings});
+  final List<String> steps;
+  final List<String> warnings;
+
+  @override
+  Widget build(BuildContext context) {
+    return EcoCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final line in steps) _StepLine(line),
+          if (warnings.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            EcoWarningBox(warnings: warnings, title: 'Please note'),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _StepLine extends StatelessWidget {
+  const _StepLine(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 24,
+            height: 24,
+            margin: const EdgeInsets.only(top: 1),
+            decoration: const BoxDecoration(color: EcoColors.pistachio, shape: BoxShape.circle),
+            child: const Icon(Icons.check_rounded, size: 16, color: EcoColors.meadow),
+          ),
+          const SizedBox(width: 10),
+          Expanded(child: Text(text, style: EcoText.body)),
         ],
       ),
     );

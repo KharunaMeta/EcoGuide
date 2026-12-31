@@ -21,6 +21,8 @@ class ScanResult extends Equatable {
     required this.suggestedCategory,
     required this.createdAt,
     this.matchedWasteItemId,
+    this.aiDisposalSteps = const [],
+    this.aiWarnings = const [],
     this.confirmationStatus = ConfirmationStatus.pending,
     this.isSimulated = false,
   });
@@ -32,6 +34,11 @@ class ScanResult extends Equatable {
 
   /// Id of the verified EcoGuide waste item the suggestion was matched to.
   final String? matchedWasteItemId;
+
+  /// Steps and warnings written by Gemini when the item is not in the waste guide.
+  /// Always shown with a disclaimer; empty when [matchedWasteItemId] is set.
+  final List<String> aiDisposalSteps;
+  final List<String> aiWarnings;
   final DateTime createdAt;
   final ConfirmationStatus confirmationStatus;
 
@@ -50,6 +57,8 @@ class ScanResult extends Equatable {
         suggestedItem: suggestedItem ?? this.suggestedItem,
         suggestedCategory: suggestedCategory ?? this.suggestedCategory,
         matchedWasteItemId: matchedWasteItemId ?? this.matchedWasteItemId,
+        aiDisposalSteps: aiDisposalSteps,
+        aiWarnings: aiWarnings,
         createdAt: createdAt,
         confirmationStatus: confirmationStatus ?? this.confirmationStatus,
         isSimulated: isSimulated,
@@ -61,10 +70,15 @@ class ScanResult extends Equatable {
         suggestedItem: json['suggestedItem'] as String? ?? '',
         suggestedCategory: json['suggestedCategory'] as String? ?? '',
         matchedWasteItemId: json['matchedWasteItemId']?.toString(),
+        aiDisposalSteps: _lines(json['aiDisposalSteps']),
+        aiWarnings: _lines(json['aiWarnings']),
         createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ?? DateTime.now(),
         confirmationStatus: ConfirmationStatus.fromApi(json['confirmationStatus'] as String?),
       );
 
+  static List<String> _lines(Object? value) => value is List ? value.whereType<String>().toList() : const [];
+
   @override
-  List<Object?> get props => [id, suggestedItem, matchedWasteItemId, confirmationStatus];
+  List<Object?> get props =>
+      [id, suggestedItem, matchedWasteItemId, aiDisposalSteps, aiWarnings, confirmationStatus];
 }

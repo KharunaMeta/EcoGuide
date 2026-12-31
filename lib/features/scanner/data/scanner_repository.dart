@@ -11,6 +11,9 @@ abstract class ScannerRepository {
   /// Returns null when the item could not be identified.
   /// Throws [OfflineException] / [AiUnavailableException] when the service is unreachable.
   Future<ScanResult?> identify(String imagePath);
+
+  /// Saves whether the user confirmed or corrected the suggestion.
+  Future<void> saveAnswer(ScanResult result);
 }
 
 /// DEMONSTRATION ONLY. Returns a deterministic *simulated* suggestion; no image
@@ -43,6 +46,9 @@ class MockScannerRepository implements ScannerRepository {
       isSimulated: true,
     );
   }
+
+  @override
+  Future<void> saveAnswer(ScanResult result) async {}
 }
 
 /// Real API: POST /scan (multipart "image"). The backend calls Gemini
@@ -63,5 +69,13 @@ class ApiScannerRepository implements ScannerRepository {
     } on UploadException {
       throw const AiUnavailableException();
     }
+  }
+
+  @override
+  Future<void> saveAnswer(ScanResult result) async {
+    await _api.patch(ApiRoutes.scanAnswer(result.id), data: {
+      'confirmationStatus': result.confirmationStatus.apiValue,
+      if (result.confirmationStatus == ConfirmationStatus.corrected) 'wasteItemId': result.matchedWasteItemId,
+    });
   }
 }

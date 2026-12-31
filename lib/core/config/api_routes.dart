@@ -25,6 +25,7 @@ class ApiRoutes {
 
   // AI scan (multipart: field "image")
   static const String scan = '/scan';
+  static String scanAnswer(String id) => '/scan/$id';
 
   // Reports (multipart on create: fields + file "image")
   static const String reports = '/reports';

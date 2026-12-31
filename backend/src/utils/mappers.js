@@ -122,6 +122,8 @@ const scan = (r) => ({
   suggestedItem: r.suggested_item,
   suggestedCategory: r.suggested_category,
   matchedWasteItemId: r.matched_waste_item_id,
+  aiDisposalSteps: r.ai_disposal_steps,
+  aiWarnings: r.ai_warnings,
   createdAt: iso(r.created_at),
   confirmationStatus: r.confirmation_status,
 });
