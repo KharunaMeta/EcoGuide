@@ -36,6 +36,9 @@ class ApiRoutes {
   static const String notifications = '/notifications';
   static String markNotificationRead(String id) => '/notifications/$id/read';
 
+  // Push notification token of this phone
+  static const String devices = '/devices';
+
   // Collection schedules / reminders
   static const String schedules = '/schedules';
 

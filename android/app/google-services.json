@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "998373432336",
+    "project_id": "ecoguide-2060f",
+    "storage_bucket": "ecoguide-2060f.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:998373432336:android:9dc3e6b4f97dd7846d3e95",
+        "android_client_info": {
+          "package_name": "com.ecoguide.ecoguide"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC0vwnQTkn60OkcGxaVdt9KMGqAD_sgHBA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -2,6 +2,7 @@ import '../core/config/app_config.dart';
 import '../core/mock/mock_data.dart';
 import '../core/network/api_client.dart';
 import '../core/network/network_info.dart';
+import '../core/notifications/push_service.dart';
 import '../core/permissions/permission_service.dart';
 import '../core/storage/cache_database.dart';
 import '../core/storage/prefs_store.dart';
@@ -46,6 +47,7 @@ class AppDependencies {
     required this.reminders,
     required this.history,
     this.api,
+    this.push,
   });
 
   final TokenStorage tokens;
@@ -57,6 +59,9 @@ class AppDependencies {
   final LocationService location;
   final ImageService images;
   final ApiClient? api;
+
+  /// Firebase push; null in demo mode.
+  final PushService? push;
 
   final AuthRepository auth;
   final DashboardRepository dashboard;
@@ -117,6 +122,8 @@ class AppDependencies {
     }
 
     final api = ApiClient(tokens: tokens);
+    final push = PushService(api, events);
+    await push.init();
     return AppDependencies._(
       tokens: tokens,
       network: network,
@@ -127,6 +134,7 @@ class AppDependencies {
       location: location,
       images: images,
       api: api,
+      push: push,
       auth: ApiAuthRepository(api, tokens),
       dashboard: ApiDashboardRepository(api),
       wasteGuide: CachedWasteGuideRepository(remote: ApiWasteGuideRepository(api), cache: cache),

@@ -45,10 +45,13 @@ class _EcoGuideAppState extends State<EcoGuideApp> {
     // HTTP 401 from the real API -> log out with a "session expired" notice.
     widget.deps.api?.onSessionExpired = _auth.expireSession;
     _incomingSub = widget.deps.notifications.incoming.listen(_showIncoming);
+    widget.deps.push?.onOpened = (type, id) => _router.push(
+          type == NotificationType.campaign.apiValue && id != null ? Routes.campaign(id) : Routes.notifications,
+        );
   }
 
   /// In-app toast for notifications that arrive while the app is open.
-  /// In production, feed FirebaseMessaging.onMessage into the same stream.
+  /// A Firebase push received while the app is open also ends up here.
   void _showIncoming(AppNotification n) {
     final prefs = widget.deps.prefs;
     final allowed = switch (n.type) {
@@ -197,6 +200,7 @@ class _SessionDataLoaderState extends State<_SessionDataLoader> {
           context.read<RemindersCubit>().load();
           context.read<HistoryCubit>().load();
           context.read<SettingsCubit>().refreshCacheInfo();
+          context.read<AppDependencies>().push?.register();
         } else if (state.status == AuthStatus.unauthenticated) {
           context.read<DashboardCubit>().reset();
           context.read<ReportsCubit>().reset();
@@ -204,6 +208,7 @@ class _SessionDataLoaderState extends State<_SessionDataLoader> {
           context.read<RemindersCubit>().reset();
           context.read<HistoryCubit>().reset();
           context.read<ScannerCubit>().reset();
+          context.read<AppDependencies>().push?.unregister();
         }
       },
       child: widget.child,
