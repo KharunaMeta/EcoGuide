@@ -53,7 +53,7 @@ Rules:
 }
 
 // If the main model is busy (error 503), the next one is tried.
-const MODELS = [...new Set([config.geminiModel, 'gemini-3.5-flash-lite'])];
+const MODELS = [...new Set([config.geminiModel, 'gemini-3.5-flash-lite', 'gemini-3.8-flash'])];
 
 async function askGemini(request) {
   let lastError;
