@@ -89,8 +89,10 @@ class _NearbyScreenState extends State<NearbyScreen> {
           listenWhen: (a, b) => a.query != b.query && b.query != _search.text,
           listener: (_, s) => _search.text = s.query,
           builder: (context, state) {
-            // Filter chips: only categories that at least one centre or campaign accepts.
+            // Filter chips: categories that at least one centre or campaign accepts, plus the
+            // one picked in the waste guide, so an active filter is always visible.
             final acceptedIds = {
+              if (state.categoryFilter != null) state.categoryFilter!,
               for (final c in state.centres) ...c.acceptedCategoryIds,
               for (final c in campaigns.active) ...c.acceptedCategoryIds,
             };
@@ -303,6 +305,14 @@ class _Content extends StatelessWidget {
   final ValueChanged<String> onSelectCampaign;
   final VoidCallback onClearFilters;
 
+  /// Waste guide categories that no known place in Sibu takes.
+  static const _noPlaceMessages = {
+    'organic': 'The places we list in Sibu do not take food or garden waste. Compost it at home if you can.',
+    'hazardous':
+        'We have not found a place in Sibu for household batteries, bulbs, chemicals or cooking oil. Tzu Chi centres accept car batteries.',
+    'general': 'These items, such as styrofoam, are not accepted for recycling. Put them in general waste.',
+  };
+
   /// The search box and material filter apply to campaigns too.
   List<RecyclingCampaign> get _visibleCampaigns {
     final q = state.query.trim().toLowerCase();
@@ -350,6 +360,16 @@ class _Content extends StatelessWidget {
           title: 'No centres yet',
           message: 'Recycling centre information will appear here once it is available.',
           illustration: EcoIllustrationType.map,
+        );
+      }
+      final noPlace = state.query.trim().isEmpty && !campaignsOnly ? _noPlaceMessages[state.categoryFilter] : null;
+      if (noPlace != null) {
+        return EcoEmptyState(
+          title: 'No drop-off place found',
+          message: noPlace,
+          illustration: EcoIllustrationType.map,
+          actionLabel: 'Show all places',
+          onAction: onClearFilters,
         );
       }
       return EcoEmptyState(

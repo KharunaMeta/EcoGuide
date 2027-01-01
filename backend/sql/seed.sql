@@ -103,18 +103,31 @@ INSERT INTO recycling_centres (id, name, address, latitude, longitude, accepted_
    'E-waste collection centre opened by Sibu Municipal Council in April 2022. The map pin is approximate.', false),
   -- Real places. Source: Tzu Chi Malaysia / Tzu Chi Sarawak recycling pages, checked 24 Dec 2026.
   ('c8', 'Tzu Chi Recycling Centre — Rejang Park', 'Lot 1605, Lorong Rejang Park 14, 96000 Sibu', 2.3086, 111.8384,
-   ARRAY['paper', 'plastic', 'metal'], 'Mon–Sat, 9:00 – 11:00 AM (closing time varies by source, confirm first)', '084-349 712',
-   'Run by Tzu Chi volunteers. Accepted items are typical for Tzu Chi, not confirmed for this point. Call before you go.', false),
+   ARRAY['paper', 'plastic', 'glass', 'metal', 'ewaste', 'textiles'], 'Mon–Sat, 9:00 – 11:00 AM (closing time varies by source, confirm first)', '084-349 712',
+   E'Run by Tzu Chi volunteers.\n\nAccepted: paper and cardboard, plastic bottles, glass bottles, food tins and aluminium cans, clothes, computers, phones and home appliances, car batteries, drink cartons, CDs and DVDs.\n\nNot accepted: furniture, mattresses, pillows, dolls, toys, undergarments, styrofoam, ceramics, wood or bamboo products, tyres, shoes, light bulbs and fluorescent tubes.\n\nPlease sort and clean your recyclables before sending them.', false),
   ('c9', 'Tzu Chi Recycling Centre — Pahlawan Bus Terminal', 'Lorong Pahlawan 7, 96000 Sibu', 2.3053, 111.8499,
-   ARRAY['paper', 'plastic', 'metal'], 'Sundays, 2:00 – 4:00 PM', '084-349 712',
-   'Run by Tzu Chi volunteers. The pin marks the bus terminal, not the exact spot. Accepted items are typical for Tzu Chi, not confirmed for this point. Call before you go.', false),
+   ARRAY['paper', 'plastic', 'glass', 'metal', 'ewaste', 'textiles'], 'Sundays, 2:00 – 4:00 PM', '084-349 712',
+   E'Run by Tzu Chi volunteers. The pin marks the bus terminal, not the exact spot.\n\nAccepted: paper and cardboard, plastic bottles, glass bottles, food tins and aluminium cans, clothes, computers, phones and home appliances, car batteries, drink cartons, CDs and DVDs.\n\nNot accepted: furniture, mattresses, pillows, dolls, toys, undergarments, styrofoam, ceramics, wood or bamboo products, tyres, shoes, light bulbs and fluorescent tubes.\n\nPlease sort and clean your recyclables before sending them.', false),
   ('c10', 'Tzu Chi Recycling Centre — Taman Seduan', 'Lorong Taman Seduan 8, 96000 Sibu', 2.3121, 111.8452,
-   ARRAY['paper', 'plastic', 'metal'], 'Sundays, 7:00 – 8:00 AM', '084-349 712',
-   'Run by Tzu Chi volunteers. Accepted items are typical for Tzu Chi, not confirmed for this point. Call before you go.', false),
+   ARRAY['paper', 'plastic', 'glass', 'metal', 'ewaste', 'textiles'], 'Sundays, 7:00 – 8:00 AM', '084-349 712',
+   E'Run by Tzu Chi volunteers.\n\nAccepted: paper and cardboard, plastic bottles, glass bottles, food tins and aluminium cans, clothes, computers, phones and home appliances, car batteries, drink cartons, CDs and DVDs.\n\nNot accepted: furniture, mattresses, pillows, dolls, toys, undergarments, styrofoam, ceramics, wood or bamboo products, tyres, shoes, light bulbs and fluorescent tubes.\n\nPlease sort and clean your recyclables before sending them.', false),
   ('c11', 'Tzu Chi Recycling Point — Farley', 'Farley, Sibu', 2.2656, 111.862,
-   ARRAY['paper', 'plastic', 'metal'], 'Every 3rd Sunday of the month, 8:00 – 11:00 AM (one source says 4th Sunday, confirm first)', '084-349 712',
-   'Monthly collection point run by Tzu Chi volunteers. Accepted items are typical for Tzu Chi, not confirmed for this point. Call before you go.', false)
+   ARRAY['paper', 'plastic', 'glass', 'metal', 'ewaste', 'textiles'], 'Every 3rd Sunday of the month, 8:00 – 11:00 AM (one source says 4th Sunday, confirm first)', '084-349 712',
+   E'Monthly collection point run by Tzu Chi volunteers.\n\nAccepted: paper and cardboard, plastic bottles, glass bottles, food tins and aluminium cans, clothes, computers, phones and home appliances, car batteries, drink cartons, CDs and DVDs.\n\nNot accepted: furniture, mattresses, pillows, dolls, toys, undergarments, styrofoam, ceramics, wood or bamboo products, tyres, shoes, light bulbs and fluorescent tubes.\n\nPlease sort and clean your recyclables before sending them.', false)
 ON CONFLICT (id) DO NOTHING;
+
+-- Databases set up before 2 Jan 2027 have the shorter Tzu Chi list. Rows an admin has changed are left alone.
+UPDATE recycling_centres SET
+  accepted_category_ids = ARRAY['paper', 'plastic', 'glass', 'metal', 'ewaste', 'textiles'],
+  description = replace(description, ' Accepted items are typical for Tzu Chi, not confirmed for this point. Call before you go.', E'\n\nAccepted: paper and cardboard, plastic bottles, glass bottles, food tins and aluminium cans, clothes, computers, phones and home appliances, car batteries, drink cartons, CDs and DVDs.\n\nNot accepted: furniture, mattresses, pillows, dolls, toys, undergarments, styrofoam, ceramics, wood or bamboo products, tyres, shoes, light bulbs and fluorescent tubes.\n\nPlease sort and clean your recyclables before sending them.'),
+  updated_at = now()
+WHERE id IN ('c8', 'c9', 'c10', 'c11') AND accepted_category_ids = ARRAY['paper', 'plastic', 'metal']
+  AND description LIKE '%Accepted items are typical for Tzu Chi, not confirmed for this point. Call before you go.';
+UPDATE campaigns SET
+  accepted_category_ids = ARRAY['paper', 'plastic', 'glass', 'metal', 'ewaste', 'textiles'],
+  description = replace(description, 'Dates and accepted items are not confirmed for Sibu, so call before you go.', E'The date is not confirmed, so check first.\n\nAccepted: paper and cardboard, plastic bottles, glass bottles, food tins and aluminium cans, clothes, computers, phones and home appliances, car batteries, drink cartons, CDs and DVDs.\n\nNot accepted: furniture, mattresses, pillows, dolls, toys, undergarments, styrofoam, ceramics, wood or bamboo products, tyres, shoes, light bulbs and fluorescent tubes.\n\nPlease sort and clean your recyclables before sending them.')
+WHERE id LIKE 'tzuchi-farley-%' AND accepted_category_ids = ARRAY['paper', 'plastic', 'metal']
+  AND description LIKE '%Dates and accepted items are not confirmed for Sibu, so call before you go.';
 
 INSERT INTO tips (title, body) VALUES
   ('Eco tip', 'Rinse bottles and jars quickly before recycling. A clean item is far more likely to be accepted.'),
@@ -128,10 +141,10 @@ ON CONFLICT (body) DO NOTHING;
 -- 8.00am-11.00am" (checked 30 Dec 2026). Add the 2028 dates when they are due.
 INSERT INTO campaigns (id, title, description, organiser, location_name, latitude, longitude, starts_at, ends_at, accepted_category_ids, contact_number)
 SELECT 'tzuchi-farley-' || to_char(day, 'YYYY-MM'), 'Tzu Chi Monthly Recycling Collection — Farley',
-       'Tzu Chi volunteers collect recyclables here every 3rd Sunday of the month. Dates and accepted items are not confirmed for Sibu, so call before you go.',
+       E'Tzu Chi volunteers collect recyclables here every 3rd Sunday of the month. The date is not confirmed, so check first.\n\nAccepted: paper and cardboard, plastic bottles, glass bottles, food tins and aluminium cans, clothes, computers, phones and home appliances, car batteries, drink cartons, CDs and DVDs.\n\nNot accepted: furniture, mattresses, pillows, dolls, toys, undergarments, styrofoam, ceramics, wood or bamboo products, tyres, shoes, light bulbs and fluorescent tubes.\n\nPlease sort and clean your recyclables before sending them.',
        'Tzu Chi Sibu', 'Farley, Sibu', 2.2656, 111.8620,
        (day + time '08:00') AT TIME ZONE 'Asia/Kuching', (day + time '11:00') AT TIME ZONE 'Asia/Kuching',
-       ARRAY['paper', 'plastic', 'metal'], '084-349 712'
+       ARRAY['paper', 'plastic', 'glass', 'metal', 'ewaste', 'textiles'], '084-349 712'
 FROM unnest(ARRAY['2027-01-17', '2027-02-21', '2027-03-21', '2027-04-18', '2027-05-16', '2027-06-20', '2027-07-18', '2027-08-15', '2027-09-19', '2027-10-17', '2027-11-21', '2027-12-19']::date[]) AS day
 WHERE day >= current_date
 ON CONFLICT (id) DO NOTHING;

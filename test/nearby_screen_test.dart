@@ -24,9 +24,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+List<RecyclingCentre> _centres = MockData.centres;
+
 class _Centres implements CentreRepository {
   @override
-  Future<DataResult<List<RecyclingCentre>>> getCentres() async => DataResult(MockData.centres);
+  Future<DataResult<List<RecyclingCentre>>> getCentres() async => DataResult(_centres);
 }
 
 class _Campaigns implements CampaignRepository {
@@ -102,6 +104,22 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(pin('Recycling centre: '), findsNothing);
     expect(pin('Recycling campaign: '), findsNWidgets(3));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('category from the guide: glass shows the Tzu Chi places, bulbs explain there is none', (tester) async {
+    _centres = MockData.centres.where((c) => !c.isDemo).toList();
+    addTearDown(() => _centres = MockData.centres);
+    await pump(tester);
+    final cubit = tester.element(find.byType(NearbyScreen)).read<CentresCubit>();
+
+    cubit.setCategoryFilter('glass');
+    await tester.pump(const Duration(seconds: 1));
+    expect(pin('Recycling centre: Tzu Chi'), findsNWidgets(4));
+
+    cubit.setCategoryFilter('general');
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('No drop-off place found'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

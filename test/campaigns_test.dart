@@ -113,6 +113,15 @@ void main() {
     final centres = (await repo.getCentres()).data;
     expect(centres.length, 5);
     expect(centres.any((c) => c.isDemo), isFalse);
+
+    int accepting(String id) => centres.where((c) => c.accepts(id)).length;
+    for (final id in ['paper', 'plastic', 'glass', 'metal', 'textiles']) {
+      expect(accepting(id), 4, reason: id);
+    }
+    expect(accepting('ewaste'), 5);
+    for (final id in ['organic', 'hazardous', 'general']) {
+      expect(accepting(id), 0, reason: id);
+    }
   });
 
   test('demo mode announces each phase once per user', () async {

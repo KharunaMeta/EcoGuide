@@ -336,6 +336,17 @@ class MockData {
     ),
   ];
 
+  /// From Tzu Chi's "Recyclable Items" poster, matched to the waste guide categories.
+  /// Not 'hazardous': they take car batteries but refuse bulbs, and that category
+  /// would send people there with bulbs and cooking oil too.
+  static const List<String> tzuChiCategoryIds = ['paper', 'plastic', 'glass', 'metal', 'ewaste', 'textiles'];
+
+  /// Same text as in backend/sql/seed.sql.
+  static const String tzuChiItems =
+      'Accepted: paper and cardboard, plastic bottles, glass bottles, food tins and aluminium cans, clothes, computers, phones and home appliances, car batteries, drink cartons, CDs and DVDs.\n\n'
+      'Not accepted: furniture, mattresses, pillows, dolls, toys, undergarments, styrofoam, ceramics, wood or bamboo products, tyres, shoes, light bulbs and fluorescent tubes.\n\n'
+      'Please sort and clean your recyclables before sending them.';
+
   static final List<RecyclingCentre> centres = [
     RecyclingCentre(
       id: 'c1',
@@ -434,12 +445,12 @@ class MockData {
       address: 'Lot 1605, Lorong Rejang Park 14, 96000 Sibu',
       latitude: 2.3086,
       longitude: 111.8384,
-      acceptedCategoryIds: const ['paper', 'plastic', 'metal'],
+      acceptedCategoryIds: tzuChiCategoryIds,
       operatingHours: 'Mon–Sat, 9:00 – 11:00 AM (closing time varies by source, confirm first)',
       contactNumber: '084-349 712',
       description:
-          'Run by Tzu Chi volunteers. Accepted items are typical for Tzu Chi, not confirmed for this point. Call before you go.',
-      updatedAt: DateTime(2026, 12, 24),
+          'Run by Tzu Chi volunteers.\n\n$tzuChiItems',
+      updatedAt: DateTime(2027, 1, 2),
     ),
     RecyclingCentre(
       id: 'c9',
@@ -447,12 +458,12 @@ class MockData {
       address: 'Lorong Pahlawan 7, 96000 Sibu',
       latitude: 2.3053,
       longitude: 111.8499,
-      acceptedCategoryIds: const ['paper', 'plastic', 'metal'],
+      acceptedCategoryIds: tzuChiCategoryIds,
       operatingHours: 'Sundays, 2:00 – 4:00 PM',
       contactNumber: '084-349 712',
       description:
-          'Run by Tzu Chi volunteers. The pin marks the bus terminal, not the exact spot. Accepted items are typical for Tzu Chi, not confirmed for this point. Call before you go.',
-      updatedAt: DateTime(2026, 12, 24),
+          'Run by Tzu Chi volunteers. The pin marks the bus terminal, not the exact spot.\n\n$tzuChiItems',
+      updatedAt: DateTime(2027, 1, 2),
     ),
     RecyclingCentre(
       id: 'c10',
@@ -460,12 +471,12 @@ class MockData {
       address: 'Lorong Taman Seduan 8, 96000 Sibu',
       latitude: 2.3121,
       longitude: 111.8452,
-      acceptedCategoryIds: const ['paper', 'plastic', 'metal'],
+      acceptedCategoryIds: tzuChiCategoryIds,
       operatingHours: 'Sundays, 7:00 – 8:00 AM',
       contactNumber: '084-349 712',
       description:
-          'Run by Tzu Chi volunteers. Accepted items are typical for Tzu Chi, not confirmed for this point. Call before you go.',
-      updatedAt: DateTime(2026, 12, 24),
+          'Run by Tzu Chi volunteers.\n\n$tzuChiItems',
+      updatedAt: DateTime(2027, 1, 2),
     ),
     RecyclingCentre(
       id: 'c11',
@@ -473,12 +484,12 @@ class MockData {
       address: 'Farley, Sibu',
       latitude: 2.2656,
       longitude: 111.862,
-      acceptedCategoryIds: const ['paper', 'plastic', 'metal'],
+      acceptedCategoryIds: tzuChiCategoryIds,
       operatingHours: 'Every 3rd Sunday of the month, 8:00 – 11:00 AM (one source says 4th Sunday, confirm first)',
       contactNumber: '084-349 712',
       description:
-          'Monthly collection point run by Tzu Chi volunteers. Accepted items are typical for Tzu Chi, not confirmed for this point. Call before you go.',
-      updatedAt: DateTime(2026, 12, 24),
+          'Monthly collection point run by Tzu Chi volunteers.\n\n$tzuChiItems',
+      updatedAt: DateTime(2027, 1, 2),
     ),
   ];
 
@@ -494,14 +505,14 @@ class MockData {
         id: 'tzuchi-farley-2027-${month.toString().padLeft(2, '0')}',
         title: 'Tzu Chi Monthly Recycling Collection — Farley',
         description:
-            'Tzu Chi volunteers collect recyclables here every 3rd Sunday of the month. Dates and accepted items are not confirmed for Sibu, so call before you go.',
+            'Tzu Chi volunteers collect recyclables here every 3rd Sunday of the month. The date is not confirmed, so check first.\n\n$tzuChiItems',
         organiser: 'Tzu Chi Sibu',
         locationName: 'Farley, Sibu',
         latitude: 2.2656,
         longitude: 111.8620,
         startsAt: DateTime(2027, month, day, 8),
         endsAt: DateTime(2027, month, day, 11),
-        acceptedCategoryIds: const ['paper', 'plastic', 'metal'],
+        acceptedCategoryIds: tzuChiCategoryIds,
         contactNumber: '084-349 712',
       ),
   ];
