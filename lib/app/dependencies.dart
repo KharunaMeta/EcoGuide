@@ -133,7 +133,7 @@ class AppDependencies {
       centres: CachedCentreRepository(remote: ApiCentreRepository(api), cache: cache),
       campaigns: CachedCampaignRepository(remote: ApiCampaignRepository(api), cache: cache),
       scanner: ApiScannerRepository(api),
-      reports: ApiReportRepository(api),
+      reports: ApiReportRepository(api, events),
       notifications: ApiNotificationRepository(api),
       reminders: ApiReminderRepository(api, events),
       history: ApiHistoryRepository(api, events),

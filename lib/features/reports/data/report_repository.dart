@@ -117,8 +117,9 @@ class MockReportRepository implements ReportRepository {
 }
 
 class ApiReportRepository implements ReportRepository {
-  ApiReportRepository(this._api);
+  ApiReportRepository(this._api, this._events);
   final ApiClient _api;
+  final AppEvents _events;
 
   @override
   Future<List<WasteReport>> getMyReports() async {
@@ -139,6 +140,9 @@ class ApiReportRepository implements ReportRepository {
       },
       filePath: r.imagePath.isEmpty ? null : r.imagePath,
     ) as Map<String, dynamic>;
+    // Refresh My Reports, and show the "Report received" notification straight away.
+    _events.emit(AppEvent.reports);
+    _events.emit(AppEvent.notifications);
     return WasteReport.fromJson(json);
   }
 }
