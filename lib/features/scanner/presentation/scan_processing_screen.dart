@@ -67,6 +67,7 @@ class _ScanProcessingScreenState extends State<ScanProcessingScreen> with Single
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
+                  const SizedBox(width: double.infinity),
                   BlocBuilder<ScannerCubit, ScannerState>(
                     buildWhen: (a, b) => a.imagePath != b.imagePath,
                     builder: (context, state) => Stack(
