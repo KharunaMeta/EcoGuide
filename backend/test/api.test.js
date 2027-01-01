@@ -3,6 +3,9 @@
  * Needs a .env pointing at a TEST database that has been set up with `npm run db:setup`.
  * Run: npm test
  */
+// These checks expect the scanner to be off, even when .env has a real key.
+process.env.GEMINI_API_KEY = '';
+
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const app = require('../src/app');

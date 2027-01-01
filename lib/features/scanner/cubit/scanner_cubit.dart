@@ -133,20 +133,27 @@ class ScannerCubit extends Cubit<ScannerState> {
   void confirm() {
     final r = state.result;
     if (r == null) return;
-    emit(state.copyWith(result: r.copyWith(confirmationStatus: ConfirmationStatus.confirmed)));
+    _answer(r.copyWith(confirmationStatus: ConfirmationStatus.confirmed));
+  }
+
+  /// Shows the answer straight away and saves it in the background. If saving
+  /// fails the user still gets their disposal steps, so the error is ignored.
+  Future<void> _answer(ScanResult answered) async {
+    emit(state.copyWith(result: answered));
+    try {
+      await _repo.saveAnswer(answered);
+    } catch (_) {}
   }
 
   /// User picked the correct item from the waste guide.
   void correct(WasteItem item, String categoryName) {
     final r = state.result;
     if (r == null) return;
-    emit(state.copyWith(
-      result: r.copyWith(
-        suggestedItem: item.name,
-        suggestedCategory: categoryName,
-        matchedWasteItemId: item.id,
-        confirmationStatus: ConfirmationStatus.corrected,
-      ),
+    _answer(r.copyWith(
+      suggestedItem: item.name,
+      suggestedCategory: categoryName,
+      matchedWasteItemId: item.id,
+      confirmationStatus: ConfirmationStatus.corrected,
     ));
   }
 
