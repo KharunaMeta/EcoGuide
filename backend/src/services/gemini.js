@@ -52,14 +52,29 @@ Rules:
 - Never name a specific recycling centre, address, phone number or collection day. Tell people to check with a local collection point instead.`;
 }
 
+// If the main model is busy (error 503), the next one is tried.
+const MODELS = [...new Set([config.geminiModel, 'gemini-3.5-flash-lite'])];
+
+async function askGemini(request) {
+  let lastError;
+  for (const model of MODELS) {
+    try {
+      return await ai.models.generateContent({ model, ...request });
+    } catch (err) {
+      console.error(`${model} failed:`, err.message);
+      lastError = err;
+    }
+  }
+  throw lastError;
+}
+
 /**
  * @returns {Promise<{identified:boolean, suggestedItem?:string, categoryId?:string, matchedWasteItemId?:string|null, disposalSteps?:string[], warnings?:string[]}>}
  */
 async function identifyWaste(image, categories, items) {
   if (!ai) throw new Error('Gemini is not configured');
 
-  const response = await ai.models.generateContent({
-    model: config.geminiModel,
+  const response = await askGemini({
     contents: [
       {
         role: 'user',
