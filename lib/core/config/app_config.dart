@@ -31,7 +31,7 @@ class AppConfig {
       String.fromEnvironment('API_BASE_URL', defaultValue: 'http://10.0.2.2:3000/api');
 
   /// Web admin panel (the admin/ folder, hosted on Netlify). Change this if the site is renamed.
-  static const String adminPanelUrl = 'https://magical-sundae-f958f5.netlify.app';
+  static const String adminPanelUrl = 'https://ecoguide-admin.netlify.app';
 
   static const Duration connectTimeout = Duration(seconds: 10);
   static const Duration receiveTimeout = Duration(seconds: 60);
