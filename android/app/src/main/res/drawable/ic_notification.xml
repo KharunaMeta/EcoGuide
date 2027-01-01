@@ -1,0 +1,10 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Leaf. Android draws notification icons in one colour, so this is plain white. -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M20,3C10,3 4,7 4,14C4,15.6 4.5,17 5.2,18.1L3.3,20.6L4.9,21.8L6.6,19.5C7.8,20.4 9.3,21 11,21C18,21 20,13 20,3ZM7.9,17.9C9.3,13.7 12,10.7 15.6,8.6C12.6,11.6 10.6,14.7 9.6,18.6C9,18.5 8.4,18.2 7.9,17.9Z" />
+</vector>
