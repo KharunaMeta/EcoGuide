@@ -6,6 +6,7 @@ import '../../../app/router.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/theme/eco_colors.dart';
 import '../../../core/theme/eco_tokens.dart';
+import '../../../core/utils/external_links.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/eco_buttons.dart';
 import '../../../core/widgets/eco_illustrations.dart';
@@ -38,6 +39,13 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!_formKey.currentState!.validate()) return;
     // On success AuthCubit emits `authenticated` and the router redirects to Home.
     await context.read<AuthCubit>().login(_email.text, _password.text);
+  }
+
+  Future<void> _openAdminPanel() async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (!await ExternalLinks.openAdminPanel()) {
+      messenger.showSnackBar(const SnackBar(content: Text('The admin page could not be opened.')));
+    }
   }
 
   void _useDemoAccount() {
@@ -127,6 +135,10 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                         ],
                       ),
+                    ),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: EcoTextButton(label: 'Admin login', onPressed: _openAdminPanel),
                     ),
                     if (AppConfig.useMockData) ...[
                       const SizedBox(height: EcoSpacing.m),
