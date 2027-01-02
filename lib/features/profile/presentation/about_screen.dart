@@ -53,7 +53,7 @@ class AboutScreen extends StatelessWidget {
                 children: [
                   _Row('Mode', AppConfig.useMockData ? 'Demonstration (mock data)' : 'Live API'),
                   if (!AppConfig.useMockData) _Row('API', AppConfig.apiBaseUrl),
-                  _Row('Maps', 'Demo map preview'),
+                  _Row('Maps', 'OpenStreetMap'),
                 ],
               ),
             ),
