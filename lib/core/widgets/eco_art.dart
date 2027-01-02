@@ -134,6 +134,8 @@ class _BubblePainter extends CustomPainter {
       size.width - (tail == BubbleTail.right ? t : 0),
       size.height - ((tail == BubbleTail.bottomLeft || tail == BubbleTail.bottomRight) ? t : 0),
     );
+    // A short bubble (one line of small text) cannot have corners bigger than half its height.
+    final radius = this.radius > body.height / 2 ? body.height / 2 : this.radius;
     var path = Path()..addRRect(RRect.fromRectAndRadius(body, Radius.circular(radius)));
     final tailPath = Path();
     switch (tail) {

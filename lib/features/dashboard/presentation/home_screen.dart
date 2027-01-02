@@ -4,19 +4,15 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router.dart';
-import '../../../core/config/app_config.dart';
 import '../../../core/theme/eco_assets.dart';
 import '../../../core/theme/eco_colors.dart';
 import '../../../core/theme/eco_tokens.dart';
 import '../../../core/utils/data_result.dart';
-import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/eco_art.dart';
 import '../../../core/widgets/eco_buttons.dart';
 import '../../../core/widgets/eco_cards.dart';
 import '../../../core/widgets/eco_common.dart';
-import '../../../core/widgets/eco_search_bar.dart';
 import '../../../core/widgets/eco_states.dart';
-import '../../authentication/cubit/auth_cubit.dart';
 import '../../notifications/cubit/notifications_cubit.dart';
 import '../../waste_guide/cubit/waste_guide_cubit.dart';
 import '../cubit/dashboard_cubit.dart';
@@ -176,19 +172,12 @@ class _WorldHero extends StatelessWidget {
                     child: Text('Tap a place to explore!', style: EcoText.label.copyWith(fontSize: 13)),
                   ),
                 ),
-                // Greeting, search and notifications.
+                // Question and notifications.
                 Positioned(
-                  top: topInset + 10,
+                  top: topInset + 4,
                   left: 14,
                   right: 14,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: const [
-                      _GreetingRow(),
-                      SizedBox(height: 10),
-                      _SearchEntry(),
-                    ],
-                  ),
+                  child: const _TopRow(),
                 ),
               ],
             ),
@@ -313,61 +302,29 @@ class _TailPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-class _GreetingRow extends StatelessWidget {
-  const _GreetingRow();
+/// A light, see-through question and the notification bell, on one line in the
+/// open sky so they stay clear of the birds, the pagoda and the place labels.
+class _TopRow extends StatelessWidget {
+  const _TopRow();
 
   @override
   Widget build(BuildContext context) {
-    final user = context.select((AuthCubit c) => c.state.user);
     final unread = context.select((NotificationsCubit c) => c.state.unreadCount);
-    final greeting = EcoFormat.greeting(DateTime.now());
-    final location = user?.preferredLocation ?? AppConfig.defaultLocationLabel;
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
           child: Container(
-            padding: const EdgeInsets.fromLTRB(8, 8, 14, 8),
+            height: 48,
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(26),
+              color: Colors.white.withAlpha(70),
+              borderRadius: BorderRadius.circular(999),
               border: Border.all(color: EcoColors.border, width: 2),
-              boxShadow: EcoShadows.card,
             ),
-            child: Row(
-              children: [
-                Container(
-                  width: 52,
-                  height: 52,
-                  padding: const EdgeInsets.all(4),
-                  decoration: const BoxDecoration(color: EcoColors.pistachio, shape: BoxShape.circle),
-                  child: const Sprout(SproutPose.head),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text('$greeting, ${user?.firstName ?? 'friend'}!',
-                          style: EcoText.section.copyWith(fontSize: 19), maxLines: 1, overflow: TextOverflow.ellipsis),
-                      const SizedBox(height: 1),
-                      Row(
-                        children: [
-                          const Icon(Icons.location_on_rounded, size: 14, color: EcoColors.primary),
-                          const SizedBox(width: 3),
-                          Flexible(
-                            child: Text(location,
-                                style: EcoText.caption.copyWith(fontWeight: FontWeight.w800, color: EcoColors.textSecondary),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text('What are you throwing away?', style: EcoText.label.copyWith(fontSize: 16)),
             ),
           ),
         ),
@@ -379,8 +336,8 @@ class _GreetingRow extends StatelessWidget {
           child: GestureDetector(
             onTap: () => context.push(Routes.notifications),
             child: Container(
-              width: 60,
-              height: 60,
+              width: 48,
+              height: 48,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: Colors.white,
@@ -392,28 +349,12 @@ class _GreetingRow extends StatelessWidget {
                 isLabelVisible: unread > 0,
                 label: Text('$unread'),
                 backgroundColor: EcoColors.error,
-                child: EcoArt(EcoAssets.icon('bell'), width: 34, height: 34),
+                child: EcoArt(EcoAssets.icon('bell'), width: 30, height: 30),
               ),
             ),
           ),
         ),
       ],
-    );
-  }
-}
-
-class _SearchEntry extends StatelessWidget {
-  const _SearchEntry();
-
-  @override
-  Widget build(BuildContext context) {
-    return EcoSearchBar(
-      hint: 'What are you throwing away?',
-      readOnly: true,
-      onTap: () {
-        context.read<WasteGuideCubit>().requestSearchFocus();
-        context.go(Routes.guide);
-      },
     );
   }
 }
